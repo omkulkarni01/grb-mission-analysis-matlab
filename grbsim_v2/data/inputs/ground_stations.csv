@@ -1,0 +1,53 @@
+network,name,latitude_deg,longitude_deg,altitude_m
+vhf,VHF-Hawaii,19.82,-155.46,100
+vhf,VHF-Tahiti,-17.65,-149.43,15
+vhf,VHF-Marquesas,-8.91,-140.10,30
+vhf,VHF-Clipperton/Revill,18.78,-110.95,20
+vhf,VHF-Easter Island,-27.11,-109.36,50
+vhf,VHF-Baja California,24.14,-110.31,30
+vhf,VHF-Galapagos,-0.74,-90.31,20
+vhf,VHF-Oaxaca (Mexico),17.07,-96.72,1550
+vhf,VHF-Lima (Peru),-12.04,-77.04,150
+vhf,VHF-Bogota (Colombia),4.71,-74.07,2600
+vhf,VHF-Cordoba (Arg.),-31.42,-64.18,400
+vhf,VHF-Martinique,14.64,-61.02,20
+vhf,VHF-Bermuda,32.30,-64.75,20
+vhf,VHF-Kourou,5.25,-52.80,10
+vhf,VHF-Manaus (Brazil),-3.12,-60.02,90
+vhf,VHF-Natal (Brazil),-5.79,-35.21,30
+vhf,VHF-Rio (Brazil),-22.91,-43.17,20
+vhf,VHF-Cape Verde,14.93,-23.51,15
+vhf,VHF-Canary Islands,28.29,-16.63,200
+vhf,VHF-Dakar (Senegal),14.71,-17.46,25
+vhf,VHF-Ascension Island,-7.94,-14.36,80
+vhf,VHF-Saint Helena,-15.96,-5.71,150
+vhf,VHF-Libreville,0.39,9.45,30
+vhf,VHF-Windhoek,-22.56,17.08,1700
+vhf,VHF-Nairobi/Malindi,-2.99,40.19,10
+vhf,VHF-Djibouti,11.58,43.14,15
+vhf,VHF-Antananarivo,-18.87,47.50,1280
+vhf,VHF-Reunion Island,-20.88,55.45,50
+vhf,VHF-Seychelles,-4.67,55.49,20
+vhf,VHF-Diego Garcia,-7.32,72.42,5
+vhf,VHF-Maldives,4.17,73.50,2
+vhf,VHF-Bangalore,12.97,77.59,920
+vhf,VHF-Sri Lanka,6.92,79.86,10
+vhf,VHF-Cocos Islands,-12.19,96.83,5
+vhf,VHF-Phuket,7.88,98.39,20
+vhf,VHF-Singapore,1.35,103.82,15
+vhf,VHF-Hainan,19.20,109.70,50
+vhf,VHF-Manila,14.59,120.98,15
+vhf,VHF-Okinawa,26.21,127.68,40
+vhf,VHF-Darwin,-12.46,130.84,30
+vhf,VHF-Guam,13.44,144.79,60
+vhf,VHF-Port Moresby,-9.44,147.18,40
+vhf,VHF-Noumea,-22.27,166.45,30
+vhf,VHF-Kwajalein,8.71,167.73,5
+vhf,VHF-Tarawa (Kiribati),1.32,172.97,3
+vhf,VHF-Fiji,-18.14,178.44,20
+vhf,VHF-Samoa,-13.83,-171.76,20
+ttc,Kourou (ESA),5.2514,-52.8047,10.0
+ttc,Malindi (ASI/ESA),-2.9956,40.1945,10.0
+ttc,Weilheim (DLR/GSOC),47.8789,11.0828,560.0
+ttc,Svalbard (KSAT Polar),78.2297,15.4078,400.0
+ttc,Hartebeesthoek (SANSA),-25.8872,27.7072,1550.0

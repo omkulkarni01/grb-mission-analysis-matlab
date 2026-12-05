@@ -1,0 +1,31 @@
+{
+  "Fermi_saa_frac": {
+    "model": 0.15,
+    "published": "14.6-17 % (Fermi/LAT team)"
+  },
+  "Swift_saa_frac": {
+    "model": 0.159,
+    "published": "9-15 % (MATLAB suite check)"
+  },
+  "svom_median_latency_s": {
+    "model": 8.4,
+    "published": 8.9
+  },
+  "svom_frac_le_30s": {
+    "model": 0.715,
+    "published": 0.628
+  },
+  "eclairs_rate_per_yr": {
+    "model": 48.2,
+    "published": "40-52 (SVOM first-year)",
+    "note": "synthetic mode: calibrated (N_cal); real mode: independent check"
+  },
+  "gbm_like_rate_per_yr": {
+    "model": 252.5,
+    "published": 240
+  },
+  "svom_vhf_instant_coverage": {
+    "model": 0.951,
+    "published": "~0.93 (SVOM VHF design)"
+  }
+}

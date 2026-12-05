@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Downloaded public catalogues (~40 MB): re-create with `python fetch_real_data.py`
+data/raw/
+
+# Live orbital-element cache written by serve_dashboard.py
+dashboard_data/tle_cache.json
+
+# Local editor / agent settings
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

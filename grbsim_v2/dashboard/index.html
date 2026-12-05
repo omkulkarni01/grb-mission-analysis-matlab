@@ -1,0 +1,341 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.g2 { font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.g2 h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0 0 var(--cds-gap-xs); }
+.g2 h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-xl) 0 var(--cds-gap-xs); }
+.g2 h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.g2 .lede { color: var(--color-fg-muted); max-width: 70ch; margin: 0 0 var(--cds-gap-md); }
+.g2 .sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); max-width: 80ch; }
+.g2 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--color-border-line); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.g2 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cds-gap-md); margin: var(--cds-gap-md) 0; }
+.g2 .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); position: relative; }
+.g2 .tile .big { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
+.g2 .tile .lbl { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.g2 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--cds-gap-md); }
+.g2 .chart { min-height: 300px; position: relative; }
+.g2 .chart.tall { min-height: 360px; }
+.g2 .chart svg { display: block; width: 100%; }
+.g2 .chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+.g2 .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 5; }
+.g2 table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.g2 th, .g2 td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--color-border-line); }
+.g2 th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.g2 .scroll { overflow-x: auto; }
+.g2 .ok { color: var(--color-ok); } .g2 .bad { color: var(--color-bad); } .g2 .warn { color: var(--color-warn); }
+.g2 .row { display: flex; gap: var(--cds-gap-sm); align-items: center; flex-wrap: wrap; margin-bottom: var(--cds-gap-sm); }
+.g2 .note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.g2 details summary { cursor: pointer; color: var(--color-fg-muted); }
+</style>
+
+<div class="g2">
+  <h1 id="title">GRB alert mission: grbsim v2 architecture dashboard</h1>
+  <p class="lede" id="takeaway">The coded-mask imager (A1) delivers a median of <b data-draw="t_a1_t2" data-source="arch_summary" data-field="tier2_p50" data-where="arch=A1 Imager (VHF)">—</b> R-01 alerts per year against the 72 required, and meets both R-01 and R-02 in <b data-draw="t_a1_pb" data-source="arch_summary" data-field="P_both" data-where="arch=A1 Imager (VHF)">—</b> of Monte Carlo draws. The timing constellation with inter-satellite links meets both in <b data-draw="t_a2_pb" data-source="arch_summary" data-field="P_both" data-where="arch=A2 Timing (ISL)">—</b>.</p>
+  <p class="sub" id="mode-line">Burst sky: <span class="badge" data-draw="mode" data-source="run_info" data-field="value" data-where="key=mode">—</span> · Run <span data-draw="gen" data-source="run_info" data-field="value" data-where="key=generated">—</span> · <span data-draw="mcinfo">—</span>. Synthetic sky = model population calibrated to ECLAIRs (45/yr); real = Fermi GBM + Swift BAT3 catalogues replayed burst by burst.</p>
+
+  <div class="tiles" id="tiles">
+    <div class="card tile"><div class="lbl">A1 imager: R-01 alerts per yr (≤16.7′, ≤15 min)</div><div class="big" data-draw="k1" data-source="arch_summary" data-field="tier2_p50" data-where="arch=A1 Imager (VHF)">—</div><div class="lbl">required 72 · median of draws</div></div>
+    <div class="card tile"><div class="lbl">A1 imager: R-02 alerts per yr (≤2°, ≤60 s)</div><div class="big" data-draw="k2" data-source="arch_summary" data-field="tier1_p50" data-where="arch=A1 Imager (VHF)">—</div><div class="lbl">required 60 · median of draws</div></div>
+    <div class="card tile"><div class="lbl">A1 imager: redshifts per yr</div><div class="big" data-draw="k3" data-source="arch_summary" data-field="redshift_p50" data-where="arch=A1 Imager (VHF)">—</div><div class="lbl">via EP-FXT X-ray chain</div></div>
+    <div class="card tile"><div class="lbl">A1 imager: median alert latency</div><div class="big" data-draw="k4" data-source="arch_summary" data-field="lat_med_s" data-where="arch=A1 Imager (VHF)">—</div><div class="lbl">seconds, 47-station VHF network</div></div>
+    <div class="card tile"><div class="lbl">A4 hybrid: P(meets R-01 and R-02)</div><div class="big" data-draw="k5" data-source="arch_summary" data-field="P_both" data-where="arch=A4 Hybrid">—</div><div class="lbl">share of Monte Carlo draws</div></div>
+  </div>
+
+  <h2 id="yields-h">Useful alerts per stakeholder, by architecture</h2>
+  <p class="sub">Bars are medians over the Monte Carlo draws; whiskers span the 10th–90th percentile. Dashed line: requirement, where one exists.</p>
+  <div class="row"><select class="dash-select" id="metric-sel" aria-label="Stakeholder metric">
+    <option value="tier2">R-01 alerts (≤16.7′ within 15 min)</option>
+    <option value="tier1">R-02 alerts (≤2° within 60 s)</option>
+    <option value="detected">GRBs detected</option>
+    <option value="xray">X-ray afterglow refinements (EP-FXT)</option>
+    <option value="redshift">Redshifts</option>
+    <option value="vhe">VHE detections (CTAO-LST)</option>
+    <option value="optical_early">Early optical (≤5 min)</option>
+    <option value="optical_wide">Wide-field optical</option>
+    <option value="sgrb">Short GRBs (multi-messenger)</option>
+  </select></div>
+  <div class="card"><div class="chart" id="yields" data-draw="yields" data-source="arch_summary"></div></div>
+
+  <div class="grid2" style="margin-top:var(--cds-gap-md)">
+    <div class="card"><h3 id="mc-h">Each Monte Carlo draw against both requirements</h3><p class="sub">One dot per draw. Top-right box = meets R-01 and R-02.</p><div class="chart" id="mc" data-draw="mc" data-source="mc_draws"></div></div>
+    <div class="card"><h3 id="pb-h">Probability of meeting the requirements</h3><p class="sub">Share of draws reaching R-01 (≥72/yr), R-02 (≥60/yr) and both.</p><div class="chart" id="pb" data-draw="pb" data-source="arch_summary"></div></div>
+  </div>
+
+  <h2 id="cdf-h">Localization and latency delivered to follow-up</h2>
+  <div class="grid2">
+    <div class="card"><h3>90% error radius of detected bursts</h3><p class="sub">Systematics included. Lines: EP-FXT field (16.7′) and CTAO-LST field (2°).</p><div class="chart" id="cdf-r" data-draw="cdfr" data-source="cdf"></div></div>
+    <div class="card"><h3>Alert latency, trigger to GCN</h3><p class="sub">Lines: R-02 (60 s) and R-01 (15 min) deadlines.</p><div class="chart" id="cdf-l" data-draw="cdfl" data-source="cdf"></div></div>
+  </div>
+
+  <h2 id="eng-h">Engineering layer (from the MATLAB and Python suites)</h2>
+  <div class="grid2">
+    <div class="card"><h3>South Atlantic Anomaly at 535 km and the VHF alert network</h3><p class="sub">IGRF-14 |B| &lt; 22,200 nT blanking zone (shaded) and the 47 SVOM-heritage VHF stations (dots).</p><div class="chart" id="saa-map" data-draw="saamap" data-source="saa_map vhf_stations"></div></div>
+    <div class="card"><h3>SAA dead-time vs inclination</h3><p class="sub">Fraction of orbit time inside the SAA, one line per altitude.</p><div class="chart" id="saa-inc" data-draw="saainc" data-source="saa_orbit"></div></div>
+  </div>
+  <div class="card" style="margin-top:var(--cds-gap-md)"><h3 id="lb-h">VHF alert link budget at 5° elevation</h3><p class="sub">137.5 MHz, 600 bit/s, 128-byte packet sent twice, EIRP 0 dBW, ground G/T −17 dB/K. Required margin 3 dB.</p>
+    <div class="scroll"><table data-source="link_budget" data-row-key="h"><thead><tr><th data-field="h">Altitude (km)</th><th data-field="slant_km">Slant range (km)</th><th data-field="fspl_dB">Path loss (dB)</th><th data-field="ebn0_dB">Eb/N0 (dB)</th><th data-field="margin_dB">Margin (dB)</th><th data-field="t_tx_s">Packet time (s)</th></tr></thead><tbody data-draw="lbtab"></tbody></table></div></div>
+
+  <h2 id="sweep-h">Design sweeps: R-01 alerts per year</h2>
+  <p class="sub">Cells at or above the 72/yr requirement are outlined.</p>
+  <div class="grid2">
+    <div class="card"><h3>Coded mask: detector area × mask height</h3><p class="sub">Larger height = finer resolution, smaller field. Payload mass is ECLAIRs-anchored (shown under each area).</p><div class="chart" id="sw-mask" data-draw="swmask" data-source="sweep_mask"></div></div>
+    <div class="card"><h3>Coded mask: orbit altitude × inclination</h3><p class="sub">Couples SAA (IGRF-14), Earth occultation and VHF contacts.</p><div class="chart" id="sw-orbit" data-draw="sworbit" data-source="sweep_orbit"></div></div>
+    <div class="card"><h3>Timing constellation (ISL): nodes × timing accuracy</h3><p class="sub">R-02 alerts per year; σ is per-node timing at SNR 8.</p><div class="chart" id="sw-tim" data-draw="swtim" data-source="sweep_timing"></div></div>
+    <div class="card"><h3 id="sens-h">What drives A1's R-01 yield</h3><p class="sub">Spearman rank correlation of each uncertain input with R-01 alerts across draws. With about 24 draws, |ρ| below 0.4 is within sampling noise.</p><div class="chart" id="sens" data-draw="sens" data-source="sensitivity"></div></div>
+  </div>
+
+  <h2 id="real-h">Real data: which architecture delivered what</h2>
+  <p class="sub">From Greiner's GRB table (afterglow and redshift per burst, by discovering mission) and the GCN Circulars archive (which facility reported, how fast). Appears once the downloaded catalogues are loaded.</p>
+  <div class="grid2">
+    <div class="card"><h3>Follow-up success by discovering architecture</h3><div class="scroll"><table data-source="arch_matrix" data-row-key="arch_class"><thead><tr><th data-field="arch_class">Architecture class</th><th data-field="per_year">GRBs/yr</th><th data-field="x">X-ray afterglow</th><th data-field="o">Optical</th><th data-field="r">Radio</th><th data-field="z">Redshift</th></tr></thead><tbody data-draw="amtab"></tbody></table></div><p class="note" data-draw="amnote"></p></div>
+    <div class="card"><h3>Follow-up facilities in the GCN record</h3><div class="scroll"><table data-source="facilities" data-row-key="facility"><thead><tr><th data-field="facility">Facility</th><th data-field="category">Type</th><th data-field="n_grb">GRBs</th><th data-field="med_report_h">Median report (h)</th><th data-field="det_frac">Detections</th></tr></thead><tbody data-draw="factab"></tbody></table></div><p class="note" data-draw="facnote"></p></div>
+  </div>
+
+  <h2 id="val-h">Validation against flight data</h2>
+  <div class="card"><div class="scroll"><table data-source="validation" data-row-key="check"><thead><tr><th data-field="check">Check</th><th data-field="model">Model</th><th data-field="published">Published</th></tr></thead><tbody data-draw="valtab"></tbody></table></div></div>
+
+  <details style="margin-top:var(--cds-gap-lg)"><summary>Definitions and method</summary>
+    <p class="note">R-01: alerts with r90 ≤ 16.7′ (EP-FXT 38′ field, 95% containment) delivered within 15 min; ≥ 72/yr gives 20 redshifts in 2 years. R-02: r90 ≤ 2° (CTAO-LST 4.5° field, 95%) within 60 s; ≥ 60/yr. Containment P = 1 − 0.1^((R/r90)²). Rates are all-sky burst rates × detection × localization × alert delivery × follow-up feasibility (night, zenith, Moon-free sky, afterglow decay F ∝ t^−1.2). Each draw samples the uncertain inputs (logN–logS slope, background, afterglow brightness, follow-up acceptance, timing accuracy, coded-mask PSF factor, operations duty); a real-data run also bootstraps the catalogue. Engineering: IGRF-14 SAA, the 47-station VHF network and the VHF link budget from the team's MATLAB v2.0 and Python suites; coded-mask payload mass anchored on ECLAIRs (1024 cm² → 89.6 kg).</p>
+  </details>
+</div>
+
+<script>
+window.G2 = {
+  ARCH: ["A1 Imager (VHF)", "A1 Imager (Iridium)", "A2 Timing (ground)", "A2 Timing (ISL)", "A3 Ratios", "A4 Hybrid"],
+  REQ: { tier2: 72, tier1: 60 },
+  col(a) { const i = this.ARCH.indexOf(a); return dash.colors[(i < 0 ? 0 : i) % dash.colors.length]; },
+  fmt: d3.format(",.0f"), fmt1: d3.format(",.1f"), pct: d3.format(".0%"),
+  num(v) { const x = +v; return Number.isFinite(x) ? x : null; },
+  dashOut(el) { el.replaceChildren(); el.textContent = "—"; },
+  failed(el, g) { if (g.status === "error") { el.replaceChildren(); el.textContent = "Could not load this data."; return true; } if (g.status !== "ok") { G2.dashOut(el); return true; } return false; },
+  tip(el) { let t = el.querySelector(":scope > .tip"); if (!t) { t = document.createElement("div"); t.className = "tip"; t.hidden = true; el.appendChild(t); } return t; },
+  showTip(el, t, ev, lines) { t.replaceChildren(...lines.map((s, i) => { const d = document.createElement("div"); d.textContent = s; if (i === 0) d.style.fontWeight = "600"; return d; })); t.hidden = false;
+    const r = el.getBoundingClientRect(); let x = ev.clientX - r.left + 12, y = ev.clientY - r.top + 12; const w = t.offsetWidth; if (x + w > r.width) x = Math.max(0, ev.clientX - r.left - w - 12); t.style.left = x + "px"; t.style.top = y + "px"; },
+  svg(el, h, label) { const w = Math.max(280, el.clientWidth); const s = d3.select(el).append("svg").attr("viewBox", `0 0 ${w} ${h}`).attr("height", h).attr("role", "img").attr("aria-label", label); return [s, w]; },
+  axisStyle(g) { g.selectAll("path,line").style("stroke", "var(--cds-chart-axis)"); g.selectAll("text").style("fill", "var(--cds-text-secondary)").style("font-size", "var(--cds-font-size-caption)"); },
+  row(g, arch) { return (g.data || []).find(r => r.arch === arch); }
+};
+</script>
+
+<script>
+// headline numbers
+const KP = [["t_a1_t2", "A1 Imager (VHF)", "tier2_p50", "n"], ["t_a1_pb", "A1 Imager (VHF)", "P_both", "p"], ["t_a2_pb", "A2 Timing (ISL)", "P_both", "p"],
+  ["k1", "A1 Imager (VHF)", "tier2_p50", "n"], ["k2", "A1 Imager (VHF)", "tier1_p50", "n"], ["k3", "A1 Imager (VHF)", "redshift_p50", "n"],
+  ["k4", "A1 Imager (VHF)", "lat_med_s", "f"], ["k5", "A4 Hybrid", "P_both", "p"]];
+for (const [name, arch, field, kind] of KP) {
+  dash.draw(name, (el) => {
+    const g = dash.data("arch_summary");
+    if (g.status !== "ok") { el.textContent = g.status === "error" ? "n/a" : "—"; return; }
+    const r = G2.row(g, arch); const v = r ? G2.num(r[field]) : null;
+    el.textContent = v == null ? "n/a" : kind === "p" ? G2.pct(v) : kind === "f" ? G2.fmt1(v) : G2.fmt(v);
+  });
+}
+for (const [name, key] of [["mode", "mode"], ["gen", "generated"]]) {
+  dash.draw(name, (el) => { const g = dash.data("run_info"); if (g.status !== "ok") { el.textContent = "—"; return; }
+    const r = (g.data || []).find(x => x.key === key); el.textContent = r ? String(r.value) : "—"; });
+}
+dash.draw("mcinfo", (el) => { const g = dash.data("run_info"); if (g.status !== "ok") { el.textContent = "—"; return; }
+  const get = k => ((g.data || []).find(x => x.key === k) || {}).value; el.textContent = `${get("draws")} Monte Carlo draws × ${get("years")} yr`; });
+</script>
+
+<script>
+// stakeholder yields: horizontal bars + p10-p90 whiskers
+document.querySelectorAll("#metric-sel").forEach(s => s.addEventListener("change", () => dash.draw("yields")));
+dash.draw("yields", (el) => {
+  const g = dash.data("arch_summary"); if (G2.failed(el, g)) return;
+  el.replaceChildren();
+  const sel = document.querySelector("#metric-sel"); const m = sel ? sel.value : "tier2";
+  const rows = G2.ARCH.map(a => G2.row(g, a)).filter(Boolean).map(r => ({ a: r.arch, lo: G2.num(r[m + "_p10"]) || 0, md: G2.num(r[m + "_p50"]) || 0, hi: G2.num(r[m + "_p90"]) || 0 }));
+  const H = 40 + rows.length * 38; const [s, w] = G2.svg(el, H, "Bar chart of yearly alerts per architecture");
+  const ml = 130, mr = 50, mt = 10, mb = 26;
+  const xmax = Math.max(d3.max(rows, d => d.hi) || 1, G2.REQ[m] || 0) * 1.08;
+  const x = d3.scaleLinear([0, xmax], [ml, w - mr]).nice(); const y = d3.scaleBand(rows.map(d => d.a), [mt, H - mb]).padding(0.3);
+  s.append("g").attr("transform", `translate(0,${H - mb})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((w - ml - mr) / 80)))).call(G2.axisStyle);
+  s.append("g").attr("transform", `translate(${ml},0)`).call(d3.axisLeft(y).tickSize(0)).call(G2.axisStyle).select(".domain").remove();
+  s.append("g").selectAll("line").data(x.ticks(6)).join("line").attr("x1", d => x(d)).attr("x2", d => x(d)).attr("y1", mt).attr("y2", H - mb).style("stroke", "var(--cds-chart-grid)");
+  const tip = G2.tip(el);
+  const bars = s.append("g").selectAll("g").data(rows).join("g");
+  bars.append("rect").attr("x", x(0)).attr("y", d => y(d.a)).attr("height", y.bandwidth()).attr("width", d => Math.max(0, x(d.md) - x(0))).attr("rx", 3).style("fill", d => G2.col(d.a));
+  bars.append("line").attr("x1", d => x(d.lo)).attr("x2", d => x(d.hi)).attr("y1", d => y(d.a) + y.bandwidth() / 2).attr("y2", d => y(d.a) + y.bandwidth() / 2).style("stroke", "var(--color-fg)").style("stroke-width", 1.5);
+  bars.append("text").attr("x", d => x(d.hi) + 6).attr("y", d => y(d.a) + y.bandwidth() / 2 + 4).text(d => G2.fmt(d.md));
+  bars.append("rect").attr("x", ml).attr("y", d => y(d.a)).attr("width", w - ml - mr).attr("height", y.bandwidth()).style("fill", "transparent")
+    .on("pointermove", (ev, d) => G2.showTip(el, tip, ev, [d.a, `median ${G2.fmt1(d.md)} /yr`, `10–90%: ${G2.fmt1(d.lo)} – ${G2.fmt1(d.hi)}`])).on("pointerleave", () => tip.hidden = true);
+  if (G2.REQ[m]) { s.append("line").attr("x1", x(G2.REQ[m])).attr("x2", x(G2.REQ[m])).attr("y1", mt).attr("y2", H - mb).style("stroke", "var(--cds-chart-reference)").style("stroke-dasharray", "4 3");
+    s.append("text").attr("x", x(G2.REQ[m]) + 4).attr("y", mt + 10).text(`required ${G2.REQ[m]}`); }
+});
+
+// MC scatter
+dash.draw("mc", (el) => {
+  const g = dash.data("mc_draws"); if (G2.failed(el, g)) return; el.replaceChildren();
+  const pts = g.data.map(r => ({ a: r.arch, x: G2.num(r.tier2) || 0, y: G2.num(r.tier1) || 0, k: r.draw }));
+  const H = 300; const [s, w] = G2.svg(el, H, "Scatter of R-01 versus R-02 alerts per Monte Carlo draw");
+  const ml = 44, mr = 12, mt = 10, mb = 40;
+  const x = d3.scaleSymlog([0, d3.max(pts, d => d.x) * 1.1 || 100], [ml, w - mr]).constant(10);
+  const y = d3.scaleSymlog([0, d3.max(pts, d => d.y) * 1.1 || 100], [H - mb, mt]).constant(10);
+  s.append("rect").attr("x", x(72)).attr("y", mt).attr("width", Math.max(0, w - mr - x(72))).attr("height", Math.max(0, y(60) - mt)).style("fill", "var(--color-ok)").style("opacity", 0.1);
+  s.append("g").attr("transform", `translate(0,${H - mb})`).call(d3.axisBottom(x).tickValues([0, 10, 30, 72, 150, 300, 600].filter(v => v <= x.domain()[1])).tickFormat(d3.format("d"))).call(G2.axisStyle);
+  s.append("g").attr("transform", `translate(${ml},0)`).call(d3.axisLeft(y).tickValues([0, 10, 30, 60, 150, 300, 600].filter(v => v <= y.domain()[1])).tickFormat(d3.format("d"))).call(G2.axisStyle);
+  s.append("text").attr("x", (ml + w) / 2).attr("y", H - 6).attr("text-anchor", "middle").text("R-01 alerts per yr");
+  s.append("text").attr("transform", `translate(11,${(H - mb) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("R-02 alerts per yr");
+  const tip = G2.tip(el);
+  s.append("g").selectAll("circle").data(pts).join("circle").attr("cx", d => x(d.x)).attr("cy", d => y(d.y)).attr("r", 4.5)
+    .style("fill", d => G2.col(d.a)).style("stroke", "var(--color-bg)").style("stroke-width", 1.5).style("opacity", 0.85)
+    .on("pointermove", (ev, d) => G2.showTip(el, tip, ev, [d.a, `draw ${d.k}`, `R-01 ${G2.fmt1(d.x)} /yr · R-02 ${G2.fmt1(d.y)} /yr`])).on("pointerleave", () => tip.hidden = true);
+  const lg = s.append("g").attr("transform", `translate(${ml + 6},${mt + 4})`);
+  G2.ARCH.forEach((a, i) => { const gg = lg.append("g").attr("transform", `translate(0,${i * 14})`); gg.append("circle").attr("r", 4).attr("cx", 4).attr("cy", 0).style("fill", G2.col(a)); gg.append("text").attr("x", 12).attr("y", 4).text(a); });
+});
+
+// probability bars
+dash.draw("pb", (el) => {
+  const g = dash.data("arch_summary"); if (G2.failed(el, g)) return; el.replaceChildren();
+  const keys = [["P_R01", "R-01"], ["P_R02", "R-02"], ["P_both", "Both"]];
+  const rows = G2.ARCH.map(a => G2.row(g, a)).filter(Boolean);
+  const H = 40 + rows.length * 40; const [s, w] = G2.svg(el, H, "Grouped bars of the probability of meeting requirements");
+  const ml = 130, mr = 40, mt = 18, mb = 22;
+  const x = d3.scaleLinear([0, 1], [ml, w - mr]); const y = d3.scaleBand(rows.map(r => r.arch), [mt, H - mb]).padding(0.25);
+  const yi = d3.scaleBand(keys.map(k => k[0]), [0, y.bandwidth()]).padding(0.12);
+  s.append("g").attr("transform", `translate(0,${H - mb})`).call(d3.axisBottom(x).ticks(5).tickFormat(G2.pct)).call(G2.axisStyle);
+  s.append("g").attr("transform", `translate(${ml},0)`).call(d3.axisLeft(y).tickSize(0)).call(G2.axisStyle).select(".domain").remove();
+  const tip = G2.tip(el); const op = { P_R01: 0.45, P_R02: 0.7, P_both: 1 };
+  rows.forEach(r => keys.forEach(([k, lab]) => {
+    const v = G2.num(r[k]) || 0;
+    s.append("rect").attr("x", ml).attr("y", y(r.arch) + yi(k)).attr("height", yi.bandwidth()).attr("width", Math.max(1, x(v) - ml)).attr("rx", 2)
+      .style("fill", G2.col(r.arch)).style("opacity", op[k])
+      .on("pointermove", ev => G2.showTip(el, tip, ev, [r.arch, `${lab}: ${G2.pct(v)} of draws`])).on("pointerleave", () => tip.hidden = true);
+    if (k === "P_both") s.append("text").attr("x", x(v) + 4).attr("y", y(r.arch) + yi(k) + yi.bandwidth() - 1).text(G2.pct(v));
+  }));
+  s.append("text").attr("x", ml).attr("y", 10).text("lightest = R-01 · middle = R-02 · solid = both (labelled)");
+});
+</script>
+
+<script>
+// CDFs
+function cdfDraw(el, field, scale, xlab, refs, fmtx) {
+  const g = dash.data("cdf"); if (G2.failed(el, g)) return; el.replaceChildren();
+  const series = G2.ARCH.map(a => ({ a, pts: g.data.filter(r => r.arch === a && G2.num(r[field]) != null && +r[field] > 0).map(r => ({ x: +r[field], q: +r.q })) })).filter(s => s.pts.length);
+  const H = 300; const [s, w] = G2.svg(el, H, "Cumulative distribution by architecture");
+  const ml = 40, mr = 12, mt = 10, mb = 40;
+  const all = series.flatMap(s => s.pts.map(p => p.x)); if (!all.length) { el.textContent = "No detected bursts."; return; }
+  const x = d3.scaleLog([Math.max(d3.min(all) * 0.8, scale[0]), Math.min(d3.max(all) * 1.2, scale[1])], [ml, w - mr]);
+  const y = d3.scaleLinear([0, 1], [H - mb, mt]);
+  s.append("g").attr("transform", `translate(0,${H - mb})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(w / 90)), fmtx)).call(G2.axisStyle);
+  s.append("g").attr("transform", `translate(${ml},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(G2.pct)).call(G2.axisStyle);
+  s.append("text").attr("x", (ml + w) / 2).attr("y", H - 6).attr("text-anchor", "middle").text(xlab);
+  refs.forEach(([v, lab]) => { if (v < x.domain()[0] || v > x.domain()[1]) return; s.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", mt).attr("y2", H - mb).style("stroke", "var(--cds-chart-reference)").style("stroke-dasharray", "4 3");
+    s.append("text").attr("x", x(v) + 3).attr("y", H - mb - 6).text(lab); });
+  const line = d3.line().x(p => x(Math.min(Math.max(p.x, x.domain()[0]), x.domain()[1]))).y(p => y(p.q));
+  series.forEach(se => s.append("path").datum(se.pts).attr("d", line).style("fill", "none").style("stroke", G2.col(se.a)).style("stroke-width", 2));
+  const tip = G2.tip(el);
+  s.append("rect").attr("x", ml).attr("y", mt).attr("width", w - ml - mr).attr("height", H - mb - mt).style("fill", "transparent")
+    .on("pointermove", (ev) => { const [px] = d3.pointer(ev); const xv = x.invert(px);
+      const lines = [`${fmtx(xv)} ${field === "r90_deg" ? "deg" : "s"}`].concat(series.map(se => { const f = se.pts.filter(p => p.x <= xv); return `${se.a}: ${G2.pct(f.length ? d3.max(f, p => p.q) : 0)}`; }));
+      G2.showTip(el, tip, ev, lines); }).on("pointerleave", () => tip.hidden = true);
+  const lg = s.append("g").attr("transform", `translate(${ml + 6},${mt + 4})`);
+  series.forEach((se, i) => { const gg = lg.append("g").attr("transform", `translate(0,${i * 14})`); gg.append("line").attr("x1", 0).attr("x2", 12).style("stroke", G2.col(se.a)).style("stroke-width", 2); gg.append("text").attr("x", 16).attr("y", 4).text(se.a); });
+}
+dash.draw("cdfr", el => cdfDraw(el, "r90_deg", [0.01, 30], "90% error radius (deg)", [[16.7 / 60, "16.7′"], [2, "2°"]], d3.format("~g")));
+dash.draw("cdfl", el => cdfDraw(el, "lat_s", [1, 20000], "Latency (s)", [[60, "60 s"], [900, "15 min"]], d3.format("~s")));
+</script>
+
+<script>
+// SAA map + VHF stations
+dash.draw("saamap", (el) => {
+  const g = dash.data("saa_map"), st = dash.data("vhf_stations"); if (G2.failed(el, g)) return; el.replaceChildren();
+  const H0 = 300; const [s, w] = G2.svg(el, H0, "Map of the SAA blanking region and VHF stations");
+  const ml = 34, mr = 8, mt = 8, mb = 26;
+  const x = d3.scaleLinear([-180, 180], [ml, w - mr]), y = d3.scaleLinear([-60, 60], [H0 - mb, mt]);
+  const cells = g.data.filter(r => +r.lat >= -60 && +r.lat <= 60);
+  const cw = (x(3) - x(0)) + 0.5, ch = (y(0) - y(3)) + 0.5;
+  const bx = d3.scaleLinear(d3.extent(cells, r => +r.B_uT), [0.25, 0.02]);
+  s.append("g").selectAll("rect").data(cells).join("rect").attr("x", r => x(+r.lon) - cw / 2).attr("y", r => y(+r.lat) - ch / 2).attr("width", cw).attr("height", ch)
+    .style("fill", r => +r.saa ? "var(--cds-chart-status-critical)" : "var(--cds-chart-muted)").style("opacity", r => +r.saa ? 0.55 : bx(+r.B_uT));
+  s.append("g").attr("transform", `translate(0,${H0 - mb})`).call(d3.axisBottom(x).tickValues([-180, -120, -60, 0, 60, 120, 180]).tickFormat(d => d + "°")).call(G2.axisStyle);
+  s.append("g").attr("transform", `translate(${ml},0)`).call(d3.axisLeft(y).tickValues([-60, -30, 0, 30, 60]).tickFormat(d => d + "°")).call(G2.axisStyle);
+  [-28.5, 28.5].forEach(v => s.append("line").attr("x1", ml).attr("x2", w - mr).attr("y1", y(v)).attr("y2", y(v)).style("stroke", "var(--cds-chart-reference)").style("stroke-dasharray", "4 3"));
+  s.append("text").attr("x", w - mr - 4).attr("y", y(28.5) - 4).attr("text-anchor", "end").text("±28.5° ground-track limit");
+  const tip = G2.tip(el);
+  if (st.status === "ok") s.append("g").selectAll("circle").data(st.data).join("circle").attr("cx", r => x(+r.lon)).attr("cy", r => y(+r.lat)).attr("r", 4)
+    .style("fill", dash.colors[0]).style("stroke", "var(--color-bg)").style("stroke-width", 1.5)
+    .on("pointermove", (ev, r) => G2.showTip(el, tip, ev, ["VHF station", `${G2.fmt1(+r.lat)}°, ${G2.fmt1(+r.lon)}°`])).on("pointerleave", () => tip.hidden = true);
+});
+
+// SAA vs inclination
+dash.draw("saainc", (el) => {
+  const g = dash.data("saa_orbit"); if (G2.failed(el, g)) return; el.replaceChildren();
+  const hs = [...new Set(g.data.map(r => +r.h_km))].sort((a, b) => a - b);
+  const H = 300; const [s, w] = G2.svg(el, H, "Line chart of SAA time fraction versus inclination by altitude");
+  const ml = 44, mr = 64, mt = 10, mb = 40;
+  const x = d3.scaleLinear([0, d3.max(g.data, r => +r.inc_deg)], [ml, w - mr]), y = d3.scaleLinear([0, d3.max(g.data, r => +r.saa_frac) * 1.1], [H - mb, mt]).nice();
+  s.append("g").attr("transform", `translate(0,${H - mb})`).call(d3.axisBottom(x).ticks(6).tickFormat(d => d + "°")).call(G2.axisStyle);
+  s.append("g").attr("transform", `translate(${ml},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(G2.pct)).call(G2.axisStyle);
+  s.append("text").attr("x", (ml + w - mr) / 2).attr("y", H - 6).attr("text-anchor", "middle").text("Inclination");
+  const shade = d3.scaleLinear([hs[0], hs[hs.length - 1]], [0.35, 1]);
+  const tip = G2.tip(el);
+  hs.forEach(h => { const pts = g.data.filter(r => +r.h_km === h).sort((a, b) => a.inc_deg - b.inc_deg);
+    s.append("path").datum(pts).attr("d", d3.line().x(r => x(+r.inc_deg)).y(r => y(+r.saa_frac))).style("fill", "none").style("stroke", dash.colors[0]).style("opacity", shade(h)).style("stroke-width", h === 535 ? 3 : 1.5);
+    const last = pts[pts.length - 1]; s.append("text").attr("x", x(+last.inc_deg) + 4).attr("y", y(+last.saa_frac) + 4).text(`${h} km`);
+    s.append("g").selectAll("circle").data(pts).join("circle").attr("cx", r => x(+r.inc_deg)).attr("cy", r => y(+r.saa_frac)).attr("r", 6).style("fill", "transparent")
+      .on("pointermove", (ev, r) => G2.showTip(el, tip, ev, [`${h} km, ${r.inc_deg}°`, `SAA ${G2.pct(+r.saa_frac)} of time`])).on("pointerleave", () => tip.hidden = true); });
+});
+</script>
+
+<script>
+// tables
+function fillTable(el, id, cols, empty) {
+  const g = dash.data(id); el.replaceChildren();
+  if (g.status !== "ok") { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = cols.length;
+    td.textContent = g.status === "missing" ? empty : g.status === "error" ? "Could not load this data." : "—"; tr.appendChild(td); el.appendChild(tr); return; }
+  g.data.forEach(r => { const tr = document.createElement("tr"); cols.forEach(([k, f]) => { const td = document.createElement("td"); const v = r[k]; td.textContent = f ? f(v) : (v == null ? "" : String(v)); tr.appendChild(td); }); el.appendChild(tr); });
+}
+const n1 = v => G2.num(v) == null ? "" : G2.fmt1(+v), n0 = v => G2.num(v) == null ? "" : G2.fmt(+v), pc = v => G2.num(v) == null ? "" : G2.pct(+v), n2 = v => G2.num(v) == null ? "" : d3.format(".2f")(+v);
+dash.draw("lbtab", el => fillTable(el, "link_budget", [["h"], ["slant_km", n0], ["fspl_dB", n1], ["ebn0_dB", n1], ["margin_dB", n1], ["t_tx_s", n2]], ""));
+dash.draw("valtab", el => fillTable(el, "validation", [["check"], ["model"], ["published"]], ""));
+dash.draw("amtab", el => fillTable(el, "arch_matrix", [["arch_class"], ["per_year", n1], ["x", pc], ["o", pc], ["r", pc], ["z", pc]], "Waiting for Greiner's table: run fetch_real_data.py."));
+dash.draw("factab", el => fillTable(el, "facilities", [["facility"], ["category"], ["n_grb", n0], ["med_report_h", n1], ["det_frac", pc]], "Waiting for the GCN Circulars archive: run fetch_real_data.py."));
+dash.draw("amnote", el => { const g = dash.data("arch_matrix"); el.textContent = g.status === "ok" ? "Fractions are of all bursts discovered by that class in the last three catalogue years." : ""; });
+dash.draw("facnote", el => { const g = dash.data("facilities"); el.textContent = g.status === "ok" ? "Report latency = circular time − burst T0 (an upper bound on response time)." : ""; });
+</script>
+
+<script>
+// heatmaps
+function heat(el, id, xk, yk, vk, xl, yl, thr, fx, fy, extraTip) {
+  const g = dash.data(id); if (G2.failed(el, g)) return; el.replaceChildren();
+  const xs = [...new Set(g.data.map(r => +r[xk]))].sort((a, b) => a - b), ys = [...new Set(g.data.map(r => +r[yk]))].sort((a, b) => a - b);
+  const H = 70 + ys.length * 42; const [s, w] = G2.svg(el, H, `Heatmap of ${vk} over ${xl} and ${yl}`);
+  const ml = 58, mr = 10, mt = 8, mb = 46;
+  const x = d3.scaleBand(xs, [ml, w - mr]).padding(0.06), y = d3.scaleBand(ys, [H - mb, mt]).padding(0.06);
+  const c = d3.scaleLinear([0, d3.max(g.data, r => +r[vk]) || 1], [0.08, 1]);
+  s.append("g").attr("transform", `translate(0,${H - mb})`).call(d3.axisBottom(x).tickFormat(fx)).call(G2.axisStyle).select(".domain").remove();
+  s.append("g").attr("transform", `translate(${ml},0)`).call(d3.axisLeft(y).tickFormat(fy)).call(G2.axisStyle).select(".domain").remove();
+  s.append("text").attr("x", (ml + w) / 2).attr("y", H - 6).attr("text-anchor", "middle").text(xl);
+  s.append("text").attr("transform", `translate(11,${(H - mb) / 2}) rotate(-90)`).attr("text-anchor", "middle").text(yl);
+  const tip = G2.tip(el);
+  const cell = s.append("g").selectAll("g").data(g.data).join("g");
+  cell.append("rect").attr("x", r => x(+r[xk])).attr("y", r => y(+r[yk])).attr("width", x.bandwidth()).attr("height", y.bandwidth()).attr("rx", 3)
+    .style("fill", dash.colors[0]).style("opacity", r => c(+r[vk])).style("stroke", r => +r[vk] >= thr ? "var(--color-fg)" : "none").style("stroke-width", 2)
+    .on("pointermove", (ev, r) => G2.showTip(el, tip, ev, [`${xl} ${fx(+r[xk])}, ${yl} ${fy(+r[yk])}`, `${G2.fmt1(+r[vk])} /yr`].concat(extraTip ? extraTip(r) : []))).on("pointerleave", () => tip.hidden = true);
+  cell.append("text").attr("x", r => x(+r[xk]) + x.bandwidth() / 2).attr("y", r => y(+r[yk]) + y.bandwidth() / 2 + 4).attr("text-anchor", "middle")
+    .style("fill", r => c(+r[vk]) > 0.55 ? "var(--color-bg)" : "var(--color-fg)").style("pointer-events", "none").text(r => G2.fmt(+r[vk]));
+}
+dash.draw("swmask", el => heat(el, "sweep_mask", "area_cm2", "H_mm", "tier2", "Detector area (cm²)", "Mask height (mm)", 72, d => d3.format(",")(d), d => d,
+  r => [`payload ≈ ${G2.fmt(+r.mass_kg)} kg`, `field ${d3.format(".2f")(+r.omega_sr)} sr`]));
+dash.draw("sworbit", el => heat(el, "sweep_orbit", "inc_deg", "h_km", "tier2", "Inclination (°)", "Altitude (km)", 72, d => d, d => d, r => [`median latency ${G2.fmt1(+r.lat_med_s)} s`]));
+dash.draw("swtim", el => heat(el, "sweep_timing", "N", "sig_ms", "tier1", "Nodes", "σ_t at SNR 8 (ms)", 60, d => d, d => d, r => [`R-01: ${G2.fmt1(+r.tier2)} /yr`]));
+
+// sensitivity
+dash.draw("sens", (el) => {
+  const g = dash.data("sensitivity"); if (G2.failed(el, g)) return; el.replaceChildren();
+  const rows = g.data.filter(r => r.case === "A1 Coded-mask imager | tier2").map(r => ({ p: r.param, v: +r.rho })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const H = 30 + rows.length * 24; const [s, w] = G2.svg(el, H, "Bar chart of rank correlation of inputs with A1 R-01 yield");
+  const ml = 96, mr = 40, mt = 6, mb = 22;
+  const x = d3.scaleLinear([-1, 1], [ml, w - mr]), y = d3.scaleBand(rows.map(r => r.p), [mt, H - mb]).padding(0.25);
+  s.append("g").attr("transform", `translate(0,${H - mb})`).call(d3.axisBottom(x).ticks(5)).call(G2.axisStyle);
+  s.append("g").attr("transform", `translate(${ml},0)`).call(d3.axisLeft(y).tickSize(0)).call(G2.axisStyle).select(".domain").remove();
+  s.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", mt).attr("y2", H - mb).style("stroke", "var(--cds-chart-axis)");
+  const tip = G2.tip(el);
+  s.append("g").selectAll("rect").data(rows).join("rect").attr("x", r => Math.min(x(0), x(r.v))).attr("y", r => y(r.p)).attr("height", y.bandwidth()).attr("width", r => Math.abs(x(r.v) - x(0))).attr("rx", 2)
+    .style("fill", r => r.v >= 0 ? dash.colors[0] : dash.colors[1])
+    .on("pointermove", (ev, r) => G2.showTip(el, tip, ev, [r.p, `ρ = ${d3.format("+.2f")(r.v)}`])).on("pointerleave", () => tip.hidden = true);
+  s.append("g").selectAll("text.v").data(rows).join("text").attr("x", r => r.v >= 0 ? x(r.v) + 4 : x(r.v) - 4).attr("text-anchor", r => r.v >= 0 ? "start" : "end").attr("y", r => y(r.p) + y.bandwidth() / 2 + 4).text(r => d3.format("+.2f")(r.v));
+});
+</script>

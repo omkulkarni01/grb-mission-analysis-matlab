@@ -1,0 +1,4 @@
+event,onboard,photon_index,fluence_erg_cm2,flux_ph_cm2_s,duration_s,snr,window_s,band_low,band_high,geometry,source,active_window_s
+GRB 250607A,false,1.6,1.2e-6,,10,7.4,10,4,20,near_edge,https://gcn.nasa.gov/circulars/45351,
+GRB 260809A,true,1.3,,0.76,43,7.20,20.48,8,120,unknown,https://gcn.nasa.gov/circulars/45443 | https://gcn.nasa.gov/circulars/45331,
+GRB 260204A,true,1.76,7.55e-7,,44.94,10.87,40.96,5,20,unknown,https://gcn.nasa.gov/circulars/43723 | https://gcn.nasa.gov/circulars/43613,28.87

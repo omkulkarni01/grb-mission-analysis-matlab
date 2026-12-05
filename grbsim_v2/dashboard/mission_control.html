@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRB Alert Mission · Mission Control</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
+<style>
+:root{
+  --bg:#0b1020; --panel:#121a2e; --panel2:#18223a; --line:#24304d; --fg:#e6ebf5; --muted:#8a97b4; --dim:#5c6888;
+  --accent:#4cc9f0; --ok:#3ddc97; --warn:#ffb020; --bad:#ff5d73;
+  --c-stake:#ffb020; --c-opt:#4cc9f0; --c-vhe:#b388ff; --c-radio:#3ddc97; --c-gw:#ff7eb6; --c-vhf:#7f9cff; --c-sat:#ffffff; --c-a1:#ff5d73;
+  --r:10px; --gap:12px;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-size:13px}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{border-color:var(--accent)}
+.btn:focus{outline:none} .btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn.on{background:#1d3550;border-color:var(--accent);color:#bfefff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#04121c;font-weight:600}
+.btn.primary:disabled{opacity:.6;cursor:wait}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg .btn{border:0;border-radius:0;border-right:1px solid var(--line)}
+.seg .btn:last-child{border-right:0}
+
+/* header */
+header{display:flex;align-items:center;gap:20px;padding:10px 18px;border-bottom:1px solid var(--line);background:#0e1528;position:sticky;top:0;z-index:20}
+.brand{display:flex;flex-direction:column;min-width:230px}
+.brand b{font-size:15px;letter-spacing:.3px}
+.brand span{color:var(--muted);font-size:11px}
+.clock{display:flex;flex-direction:column;align-items:flex-start;min-width:200px}
+.clock .t{font-variant-numeric:tabular-nums;font-size:18px;font-weight:600;letter-spacing:.5px}
+.clock .d{color:var(--muted);font-size:11px}
+.hgroup{display:flex;align-items:center;gap:8px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:11px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block}
+.dot.ok{background:var(--ok);box-shadow:0 0 6px var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+.dot.run{background:var(--accent);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+
+/* top grid */
+.ops{display:grid;grid-template-columns:270px 1fr 340px;gap:var(--gap);padding:var(--gap);height:calc(100vh - 62px);min-height:620px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.panel h3{margin:0;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;padding:12px 14px 8px}
+.pbody{padding:0 14px 12px;overflow:auto;min-height:0}
+.sect{border-bottom:1px solid var(--line)}
+.sect:last-child{border-bottom:0}
+
+/* layers */
+.layer{display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer;user-select:none}
+.layer input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.layer .sw{width:10px;height:10px;border-radius:50%}
+.layer .sw.sq{border-radius:2px}
+.layer .n{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums}
+.search{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-bottom:8px}
+.alist{list-style:none;margin:0;padding:0}
+.alist li{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer}
+.alist li:hover,.alist li.sel{background:var(--panel2)}
+.alist li .sw{width:8px;height:8px;border-radius:50%;flex:none}
+.alist li .k{margin-left:auto;color:var(--dim);font-size:11px}
+.grp{color:var(--dim);font-size:10px;letter-spacing:1px;text-transform:uppercase;margin:10px 0 4px}
+
+/* globe */
+.globe-wrap{position:relative;padding:0}
+#globe{width:100%;height:100%;display:block;cursor:grab}
+#globe:active{cursor:grabbing}
+.gtool{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.gtool>*{pointer-events:auto}
+.legend{position:absolute;left:12px;bottom:12px;background:rgba(11,16,32,.82);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:grid;grid-template-columns:auto auto;gap:4px 14px;font-size:11px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.zoombox{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
+.zoombox .btn{width:34px;height:34px;padding:0;font-size:16px}
+.hud{position:absolute;right:12px;top:56px;background:rgba(11,16,32,.82);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:11px;color:var(--muted);min-width:210px}
+.hud b{color:var(--fg);font-weight:600}
+.hud .row{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.tip{position:absolute;pointer-events:none;background:#0e1528;border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:11px;white-space:nowrap;z-index:10;display:none;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.banner{position:absolute;inset:auto 12px 60px 12px;background:#3a1d26;border:1px solid var(--bad);border-radius:8px;padding:8px 12px;display:none}
+
+/* detail */
+.kv{display:grid;grid-template-columns:110px 1fr;gap:5px 10px;font-size:12px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
+.dtitle{font-size:15px;font-weight:600;margin:0 0 2px}
+.dsub{color:var(--muted);margin:0 0 10px;font-size:12px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);font-size:11.5px;white-space:nowrap}
+th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--panel2)}
+.flag{font-size:10px;padding:1px 6px;border-radius:4px;margin-left:3px}
+.flag.saa{background:#3a1d26;color:var(--bad)} .flag.ecl{background:#222b44;color:var(--muted)} .flag.vhf{background:#13332a;color:var(--ok)}
+.log{font-family:Consolas,monospace;font-size:11px;line-height:1.6}
+.log div{display:flex;gap:8px} .log span:first-child{color:var(--dim)}
+
+/* analytics */
+.analytics{padding:0 var(--gap) var(--gap)}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--gap);margin-bottom:var(--gap)}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.tile .l{color:var(--muted);font-size:11px;min-height:28px}
+.tile .v{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;margin:4px 0}
+.tile .s{font-size:11px;color:var(--muted)}
+.tabs{display:flex;gap:6px;align-items:center;margin-bottom:var(--gap);flex-wrap:wrap}
+.tabs .spacer{flex:1}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;min-width:0}
+.card h4{margin:0 0 2px;font-size:13px}
+.card p.c{margin:0 0 10px;color:var(--muted);font-size:11.5px}
+.chart{position:relative;min-height:280px}
+.chart svg{display:block;width:100%}
+.chart text{fill:var(--muted);font-size:11px}
+.chart .axis path,.chart .axis line{stroke:var(--line)}
+.chart .grid line{stroke:var(--line);stroke-opacity:.6}
+.chart .grid path{display:none}
+.clegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:var(--muted);margin-top:6px}
+.clegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+footer{color:var(--dim);font-size:11px;padding:6px var(--gap) 18px;display:flex;gap:18px;flex-wrap:wrap}
+
+/* modal + toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;width:420px}
+.modal h2{margin:0 0 4px;font-size:16px}
+.modal p{color:var(--muted);margin:0 0 14px;font-size:12px}
+.field{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
+.field input[type=number]{width:110px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+pre.runlog{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;max-height:160px;overflow:auto;font-size:10.5px;white-space:pre-wrap;display:none}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--panel2);border:1px solid var(--accent);border-radius:8px;padding:10px 14px;z-index:60;display:none}
+
+@media (max-width:1400px){ .brand span{display:none} .brand{min-width:0} .clock{min-width:150px} header{gap:12px} }
+@media (max-width:1000px){ header{flex-wrap:wrap} .spacer{display:none} }
+@media (max-width:1200px){
+  .ops{grid-template-columns:240px 1fr;height:auto}
+  .ops>.right{grid-column:1/-1;max-height:none}
+  .globe-wrap{height:70vh}
+  .tiles{grid-template-columns:repeat(3,1fr)}
+  .cgrid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>GRB Alert Mission · Mission Control</b><span>grbsim v2 · stakeholders, observatories and live orbits</span></div>
+  <div class="clock"><div class="t" id="utc">--:--:--</div><div class="d" id="utcdate">UTC</div></div>
+  <div class="hgroup">
+    <span class="pill" title="Simulation time speed">Time</span>
+    <div class="seg" id="speed">
+      <button class="btn on" data-x="1">Live</button><button class="btn" data-x="60">60×</button><button class="btn" data-x="600">600×</button>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="hgroup">
+    <span class="pill" id="p-tle"><span class="dot"></span>Orbits: loading</span>
+    <span class="pill" id="p-sim"><span class="dot"></span>Simulator: —</span>
+  </div>
+  <div class="hgroup">
+    <button class="btn" id="b-refresh" title="Reload datasets and orbital elements">Refresh</button>
+    <button class="btn primary" id="b-run">Run simulation</button>
+  </div>
+</header>
+
+<section class="ops">
+  <!-- LEFT: layers + asset list -->
+  <aside class="panel">
+    <div class="sect"><h3>Layers</h3><div class="pbody" id="layers"></div></div>
+    <div class="sect" style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <h3>Assets</h3>
+      <div class="pbody" style="flex:1">
+        <input class="search" id="q" placeholder="Search assets…" autocomplete="off">
+        <div id="alist"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: globe -->
+  <main class="panel globe-wrap" id="gwrap">
+    <canvas id="globe"></canvas>
+    <div class="gtool">
+      <div class="seg" id="viewseg"><button class="btn on" data-v="globe">Globe</button><button class="btn" data-v="map">Map</button></div>
+      <button class="btn on" id="b-spin">Auto-rotate</button>
+      <button class="btn" id="b-tracks">All ground tracks</button>
+      <button class="btn" id="b-follow">Follow A1</button>
+    </div>
+    <div class="hud" id="hud"></div>
+    <div class="legend">
+      <span><i style="background:var(--c-stake)"></i>Stakeholders</span><span><i style="background:var(--c-opt)"></i>Optical / NIR</span>
+      <span><i style="background:var(--c-vhe)"></i>VHE gamma-ray</span><span><i style="background:var(--c-radio)"></i>Radio</span>
+      <span><i style="background:var(--c-gw)"></i>GW / neutrino</span><span><i style="background:var(--c-vhf)"></i>VHF alert station</span>
+      <span><i style="background:var(--c-sat)"></i>Space observatory</span><span><i style="background:var(--c-a1)"></i>A1 mission (sim)</span>
+    </div>
+    <div class="zoombox"><button class="btn" id="zin">+</button><button class="btn" id="zout">−</button><button class="btn" id="zreset" title="Reset view">⟲</button></div>
+    <div class="tip" id="tip"></div>
+    <div class="banner" id="banner"></div>
+  </main>
+
+  <!-- RIGHT: details + live state -->
+  <aside class="panel right">
+    <div class="sect"><h3>Selection</h3><div class="pbody" id="detail" style="max-height:290px"></div></div>
+    <div class="sect" style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <h3>Live orbit state</h3>
+      <div class="pbody" style="flex:1"><table id="sattab"><thead><tr><th>Spacecraft</th><th>Lat</th><th>Lon</th><th>Alt km</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="sect"><h3>A1 event log</h3><div class="pbody log" id="log" style="max-height:130px"></div></div>
+  </aside>
+</section>
+
+<section class="analytics">
+  <div class="tiles" id="tiles"></div>
+  <div class="tabs" id="tabs">
+    <button class="btn on" data-t="yields">Stakeholder yields</button>
+    <button class="btn" data-t="req">Requirements</button>
+    <button class="btn" data-t="lat">Latency &amp; localisation</button>
+    <button class="btn" data-t="orbit">Orbit &amp; SAA</button>
+    <button class="btn" data-t="design">Design sweeps</button>
+    <button class="btn" data-t="valid">Validation &amp; link</button>
+    <span class="spacer"></span>
+    <span class="pill" id="p-run">—</span>
+  </div>
+  <div id="tabbody"></div>
+</section>
+<footer>
+  <span>Orbits: CelesTrak GP elements propagated with SGP4 in the browser. A1 is the simulated baseline (535 km, 28.5°, notional phasing).</span>
+  <span>SAA: IGRF-14 |B| &lt; 22.2 µT at 535 km. Simulation datasets: dashboard_data/ (run_v2.py → export_dashboard.py).</span>
+</footer>
+
+<div class="modal" id="modal"><div class="box">
+  <h2>Run grbsim v2</h2>
+  <p>Runs run_v2.py and export_dashboard.py on this computer. The dashboard updates when the run finishes.</p>
+  <div class="field"><label for="m-draws">Monte Carlo draws</label><input type="number" id="m-draws" value="24" min="2" max="200"></div>
+  <div class="field"><label for="m-years">Years per draw</label><input type="number" id="m-years" value="4" min="0.5" max="20" step="0.5"></div>
+  <div class="field"><label for="m-syn">Force synthetic burst sky</label><input type="checkbox" id="m-syn"></div>
+  <pre class="runlog" id="runlog"></pre>
+  <div class="mfoot"><button class="btn" id="m-close">Close</button><button class="btn primary" id="m-go">Start run</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+if (!window.d3 || !window.topojson) {
+  document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:#fff">This dashboard needs an internet connection the first time to load d3, topojson and satellite.js from cdn.jsdelivr.net.</div>';
+  throw new Error("libraries missing");
+}
+const RAD = Math.PI / 180, DEG = 180 / Math.PI, RE = 6371, MU = 398600.4418;
+const $ = s => document.querySelector(s);
+const fmt = (v, d = 1) => v == null || isNaN(v) ? "—" : (+v).toFixed(d);
+const pct = v => v == null ? "—" : Math.round(v * 100) + "%";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = { stake: css("--c-stake"), opt: css("--c-opt"), vhe: css("--c-vhe"), radio: css("--c-radio"), gw: css("--c-gw"), vhf: css("--c-vhf"), sat: css("--c-sat"), a1: css("--c-a1") };
+
+/* ------------------------------------------------------------------ assets */
+const STAKEHOLDERS = [
+  ["TUM Chair of Astronautics", 48.265, 11.671, "Mission design team (prime)", "Owns requirements R-01/R-02, architecture trade, grbsim"],
+  ["MPE Garching", 48.262, 11.672, "X-ray instrumentation partner", "EP-FXT co-builder; X-ray afterglow refinement chain"],
+  ["ESO Headquarters", 48.259, 11.668, "Follow-up time allocation", "VLT / X-shooter redshift chain"],
+  ["ESA ESOC Darmstadt", 49.871, 8.622, "Mission operations", "Spacecraft operations, ground-segment interfaces"],
+  ["ESA ESTEC Noordwijk", 52.218, 4.420, "Technical centre", "Platform, payload and test reviews"],
+  ["DLR Space Agency, Bonn", 50.720, 7.160, "Funding agency", "National programme funding and oversight"],
+  ["NASA GSFC – GCN", 38.991, -76.852, "Alert distribution", "General Coordinates Network: receives and redistributes R-01/R-02 alerts"],
+  ["Swift MOC, Penn State", 40.796, -77.861, "Operations peer", "Swift BAT/XRT operations; follow-up coordination"],
+  ["CNES Toulouse", 43.561, 1.483, "SVOM partner", "VHF alert-network heritage (SVOM)"],
+  ["CAS NSSC Beijing", 40.000, 116.330, "SVOM / Einstein Probe operations", "ECLAIRs calibration anchor; EP-FXT follow-up"],
+  ["CTAO Headquarters, Bologna", 44.520, 11.340, "VHE follow-up community", "CTAO-LST rapid-response programme"],
+  ["Guiana Space Centre (CSG)", 5.239, -52.768, "Launch site", "Candidate launch site for the 535 km × 28.5° orbit"],
+].map(([name, lat, lon, role, note]) => ({ kind: "stake", types: ["stake"], name, lat, lon, role, note }));
+
+const SITES = [
+  ["Roque de los Muchachos, La Palma", 28.762, -17.892, ["vhe", "opt"], ["CTAO-North LST-1 (sim follow-up)", "MAGIC", "GTC 10.4 m", "Liverpool Telescope (robotic)", "GOTO-North"], 2396],
+  ["Paranal, Chile", -24.627, -70.404, ["opt", "vhe"], ["VLT / X-shooter (redshift chain)", "CTAO-South (construction)"], 2635],
+  ["Cerro Pachón, Chile", -30.240, -70.736, ["opt"], ["Vera C. Rubin Observatory", "Gemini South", "SOAR"], 2715],
+  ["La Silla, Chile", -29.257, -70.738, ["opt"], ["MPG 2.2 m / GROND", "TAROT-South"], 2400],
+  ["Mauna Kea, Hawaiʻi", 19.823, -155.469, ["opt"], ["Keck I/II", "Gemini North", "Subaru"], 4205],
+  ["Haleakalā, Hawaiʻi", 20.708, -156.257, ["opt"], ["ATLAS", "LCO 2 m FTN"], 3055],
+  ["Palomar, California", 33.356, -116.865, ["opt"], ["ZTF wide-field survey"], 1712],
+  ["San Pedro Mártir, Mexico", 31.045, -115.464, ["opt"], ["COLIBRÍ (SVOM)", "RATIR"], 2800],
+  ["McDonald, Texas", 30.680, -104.015, ["opt"], ["Hobby-Eberly Telescope", "LCO 1 m"], 2070],
+  ["Teide, Tenerife", 28.300, -16.511, ["opt"], ["LCO 1 m", "Two-metre Twin Telescope"], 2390],
+  ["Calar Alto, Spain", 37.224, -2.546, ["opt"], ["CAHA 3.5 m"], 2168],
+  ["Wendelstein, Germany", 47.704, 12.012, ["opt"], ["Fraunhofer 2.1 m (LMU)"], 1838],
+  ["Kislovodsk, Russia", 43.750, 42.670, ["opt"], ["MASTER-Net node"], 2067],
+  ["Xinglong, China", 40.394, 117.575, ["opt"], ["SVOM GWAC", "SVOM C-GFT"], 960],
+  ["Sutherland, South Africa", -32.379, 20.811, ["opt"], ["SALT", "LCO 1 m", "MeerLICHT"], 1798],
+  ["Siding Spring, Australia", -31.273, 149.071, ["opt"], ["AAT", "LCO 2 m FTS", "GOTO-South"], 1165],
+  ["H.E.S.S., Namibia", -23.272, 16.500, ["vhe"], ["H.E.S.S. I/II"], 1800],
+  ["HAWC, Sierra Negra", 18.995, -97.308, ["vhe"], ["HAWC water-Cherenkov array"], 4100],
+  ["LHAASO, Daocheng", 29.357, 100.138, ["vhe"], ["LHAASO KM2A / WCDA"], 4410],
+  ["VERITAS, Arizona", 31.675, -110.952, ["vhe"], ["VERITAS"], 1268],
+  ["MeerKAT, South Africa", -30.713, 21.443, ["radio"], ["MeerKAT 64-dish array"], 1038],
+  ["VLA, New Mexico", 34.079, -107.618, ["radio"], ["Karl G. Jansky VLA"], 2124],
+  ["LOFAR core, Netherlands", 52.915, 6.870, ["radio"], ["LOFAR"], 15],
+  ["ASKAP, Australia", -26.697, 116.631, ["radio"], ["ASKAP"], 400],
+  ["IceCube, South Pole", -89.990, 0.0, ["gw"], ["IceCube neutrino observatory"], 2835],
+  ["KM3NeT/ARCA, Sicily", 36.270, 16.100, ["gw"], ["KM3NeT ARCA"], -3500],
+  ["LIGO Hanford", 46.455, -119.408, ["gw"], ["LIGO H1"], 142],
+  ["LIGO Livingston", 30.563, -90.774, ["gw"], ["LIGO L1"], -6],
+  ["Virgo, Cascina", 43.631, 10.505, ["gw"], ["Virgo"], 51],
+  ["KAGRA, Kamioka", 36.412, 137.306, ["gw"], ["KAGRA"], 414],
+].map(([name, lat, lon, types, inst, alt]) => ({ kind: "site", types, name, lat, lon, inst, alt }));
+
+const SAT_INFO = {
+  "SVOM": "ECLAIRs coded mask + GRM; VHF alert network (calibration anchor)",
+  "Einstein Probe": "WXT lobster-eye + FXT; X-ray afterglow chain",
+  "Fermi": "GBM all-sky monitor + LAT; burst population source",
+  "Swift": "BAT coded mask + XRT/UVOT; BAT3 population source",
+  "ISS (MAXI, CALET)": "MAXI X-ray monitor, CALET gamma-ray burst monitor",
+  "NuSTAR": "Hard X-ray focusing telescope (ToO follow-up)",
+  "AstroSat": "CZTI hard X-ray imager detects GRBs",
+  "Insight-HXMT": "HE/ME/LE X-ray telescopes; GRB monitor mode",
+  "IXPE": "X-ray polarimetry (ToO follow-up)",
+  "XRISM": "Resolve/Xtend X-ray spectroscopy",
+  "INTEGRAL": "SPI-ACS GRB triangulation (science ops ended 2025)",
+  "XMM-Newton": "Deep X-ray afterglow follow-up",
+  "Chandra": "Arcsecond X-ray afterglow positions",
+};
+// circular-orbit fallback when no elements can be fetched (alt km, inc deg)
+const FALLBACK = { "SVOM": [625, 29], "Einstein Probe": [600, 29], "Fermi": [520, 25.6], "ISS (MAXI, CALET)": [420, 51.6],
+  "NuSTAR": [600, 6], "AstroSat": [640, 6], "Insight-HXMT": [550, 43], "IXPE": [590, 0.2], "XRISM": [570, 31] };
+const A1 = { name: "A1 coded-mask imager (simulated)", alt: 535, inc: 28.5, raan0: 0, m0: 0, epoch: Date.UTC(2026, 0, 1) };
+
+let STATIONS = [];   // VHF stations (from data/inputs via vhf_stations.json + names below)
+let SATS = [];       // {name, satrec|circ, info}
+let SAA = null;      // {grid, feature}
+let DATA = {};       // simulation datasets
+const LAYERS = {
+  stake: { label: "Stakeholders", col: COL.stake, on: true },
+  opt: { label: "Optical / NIR telescopes", col: COL.opt, on: true },
+  vhe: { label: "VHE gamma-ray observatories", col: COL.vhe, on: true },
+  radio: { label: "Radio observatories", col: COL.radio, on: true },
+  gw: { label: "GW / neutrino detectors", col: COL.gw, on: true },
+  vhf: { label: "VHF alert stations", col: COL.vhf, on: true },
+  vhfcov: { label: "VHF coverage (5° mask)", col: COL.vhf, on: false, sq: true },
+  sat: { label: "Space observatories (live)", col: COL.sat, on: true },
+  a1: { label: "A1 mission orbit (sim)", col: COL.a1, on: true },
+  saa: { label: "South Atlantic Anomaly", col: "#ff5d73", on: true, sq: true },
+  night: { label: "Night side", col: "#3b4a74", on: true, sq: true },
+};
+
+/* ------------------------------------------------------------------ time + astro */
+let speed = 1, simOffset = 0, lastReal = Date.now();
+function simNow() { const r = Date.now(); simOffset += (r - lastReal) * (speed - 1); lastReal = r; return new Date(r + simOffset); }
+function jd(d) { return d.getTime() / 86400000 + 2440587.5; }
+function gmstRad(d) { const t = jd(d) - 2451545.0; return ((280.46061837 + 360.98564736629 * t) % 360 + 360) % 360 * RAD; }
+function sunSub(d) {
+  const n = jd(d) - 2451545.0, g = (357.529 + 0.98560028 * n) * RAD, q = 280.459 + 0.98564736 * n;
+  const L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD, e = (23.439 - 3.6e-7 * n) * RAD;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  let lon = (ra - gmstRad(d)) * DEG; lon = ((lon + 540) % 360) - 180;
+  return { lat: dec * DEG, lon };
+}
+function sunAlt(lat, lon, s) {
+  const H = (lon - s.lon) * RAD;
+  return Math.asin(Math.sin(lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(lat * RAD) * Math.cos(s.lat * RAD) * Math.cos(H)) * DEG;
+}
+const ecef = (lat, lon, r) => [r * Math.cos(lat * RAD) * Math.cos(lon * RAD), r * Math.cos(lat * RAD) * Math.sin(lon * RAD), r * Math.sin(lat * RAD)];
+function elevation(st, sat) {
+  const p = ecef(st.lat, st.lon, RE), q = ecef(sat.lat, sat.lon, RE + sat.alt);
+  const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], n = Math.hypot(...d), u = p.map(x => x / RE);
+  return Math.asin((d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / n) * DEG;
+}
+function inShadow(sat, s) {
+  const r = ecef(sat.lat, sat.lon, RE + sat.alt), u = ecef(s.lat, s.lon, 1);
+  const dp = r[0] * u[0] + r[1] * u[1] + r[2] * u[2];
+  if (dp > 0) return false;
+  return Math.hypot(r[0] - dp * u[0], r[1] - dp * u[1], r[2] - dp * u[2]) < RE;
+}
+// coverage half-angle (Earth central angle) for elevation mask e at altitude h
+const covAngle = (h, e) => (Math.acos(RE * Math.cos(e * RAD) / (RE + h)) - e * RAD) * DEG;
+
+function circPos(o, d) {
+  const a = RE + o.alt, n = Math.sqrt(MU / a ** 3), dt = (d.getTime() - o.epoch) / 1000;
+  const u = o.m0 + n * dt, i = o.inc * RAD, W = o.raan0;
+  const x = Math.cos(u) * Math.cos(W) - Math.sin(u) * Math.cos(i) * Math.sin(W);
+  const y = Math.cos(u) * Math.sin(W) + Math.sin(u) * Math.cos(i) * Math.cos(W);
+  const z = Math.sin(u) * Math.sin(i);
+  let lon = (Math.atan2(y, x) - gmstRad(d)) * DEG; lon = ((lon + 540) % 360) - 180;
+  return { lat: Math.asin(z) * DEG, lon, alt: o.alt, period: 2 * Math.PI / n / 60 };
+}
+function satPos(s, d) {
+  if (s.circ) return circPos(s.circ, d);
+  const pv = satellite.propagate(s.satrec, d);
+  if (!pv || !pv.position) return null;
+  const g = satellite.eciToGeodetic(pv.position, satellite.gstime(d));
+  return { lat: g.latitude * DEG, lon: satellite.degreesLong(g.longitude), alt: g.height, period: 2 * Math.PI / s.satrec.no };
+}
+function track(s, d, before, after, step) {
+  const pts = [];
+  for (let m = -before; m <= after; m += step) { const p = satPos(s, new Date(d.getTime() + m * 60000)); if (p) pts.push([p.lon, p.lat]); }
+  return { type: "LineString", coordinates: pts };
+}
+function saaAt(lat, lon) {
+  if (!SAA) return false;
+  const i = Math.round((lat + 90) / SAA.dlat), j = Math.round((lon + 180) / SAA.dlon);
+  return !!(SAA.grid[i] && SAA.grid[i][j]);
+}
+
+/* ------------------------------------------------------------------ data loading */
+async function getJSON(u, ms = 30000) { const r = await fetch(u, { cache: "no-store", signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }
+const SERVED = location.protocol.startsWith("http");
+const DATA_BASE = SERVED ? "/data/" : "../dashboard_data/";
+
+const VHF_NAMES = {};
+async function loadStations() {
+  try {
+    const j = await getJSON(DATA_BASE + "vhf_stations.json");
+    STATIONS = j.rows.map((r, k) => ({ kind: "vhf", types: ["vhf"], name: r.name || `VHF station ${k + 1}`, lat: r.lat, lon: r.lon }));
+  } catch (e) { STATIONS = []; }
+}
+
+async function loadSAA() {
+  try {
+    const j = await getJSON(DATA_BASE + "saa_map.json");
+    const lats = [...new Set(j.rows.map(r => r.lat))].sort((a, b) => a - b), lons = [...new Set(j.rows.map(r => r.lon))].sort((a, b) => a - b);
+    const dlat = lats[1] - lats[0], dlon = lons[1] - lons[0];
+    const grid = lats.map(() => new Array(lons.length).fill(0)), polys = [];
+    j.rows.forEach(r => {
+      if (!r.saa) return;
+      const i = Math.round((r.lat + 90) / dlat), k = Math.round((r.lon + 180) / dlon); grid[i][k] = 1;
+      const a = r.lat - dlat / 2, b = r.lat + dlat / 2, c = r.lon - dlon / 2, e = r.lon + dlon / 2;
+      let ring = [[c, a], [c, b], [e, b], [e, a], [c, a]];
+      if (d3.geoArea({ type: "Polygon", coordinates: [ring] }) > 2 * Math.PI) ring = ring.reverse();
+      polys.push([ring]);
+    });
+    SAA = { grid, dlat, dlon, feature: { type: "MultiPolygon", coordinates: polys }, cells: polys.length };
+  } catch (e) { SAA = null; }
+}
+
+let tleMeta = null;
+async function loadSats() {
+  let tle = null;
+  if (SERVED) { try { tle = await getJSON("/api/tle", 45000); } catch (e) {} }
+  if (!tle || !tle.sats || !tle.sats.length) {   // direct fetch (CelesTrak allows CORS)
+    const ids = { "SVOM": 60089, "Einstein Probe": 58753, "Fermi": 33053, "ISS (MAXI, CALET)": 25544, "NuSTAR": 38358, "AstroSat": 40930,
+      "Insight-HXMT": 42758, "IXPE": 49954, "XRISM": 57800, "INTEGRAL": 27540, "XMM-Newton": 25989, "Chandra": 25867 };
+    const sats = [];
+    await Promise.all(Object.entries(ids).map(async ([name, n]) => {
+      try {
+        const t = (await (await fetch(`https://celestrak.org/NORAD/elements/gp.php?CATNR=${n}&FORMAT=tle`, { signal: AbortSignal.timeout(15000) })).text()).split(/\r?\n/);
+        const l1 = t.find(l => l.startsWith("1 ")), l2 = t.find(l => l.startsWith("2 "));
+        if (l1 && l2) sats.push({ name, catnr: n, line1: l1, line2: l2 });
+      } catch (e) {}
+    }));
+    if (sats.length) tle = { sats, fetched: new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC", source: "CelesTrak (direct)", errors: [] };
+  }
+  SATS = [];
+  const have = new Set();
+  if (tle && tle.sats) for (const t of tle.sats) {
+    try { SATS.push({ kind: "sat", types: ["sat"], name: t.name, catnr: t.catnr, satrec: satellite.twoline2satrec(t.line1, t.line2), epoch: tleEpoch(t.line1), info: SAT_INFO[t.name] || "" }); have.add(t.name); } catch (e) {}
+  }
+  const approx = !SATS.length;
+  if (approx) Object.entries(FALLBACK).forEach(([name, [alt, inc]], k) => {
+    SATS.push({ kind: "sat", types: ["sat"], name, approx: true, circ: { alt, inc, raan0: k * 0.9, m0: k * 1.7, epoch: Date.UTC(2026, 0, 1) }, info: SAT_INFO[name] || "" });
+  });
+  SATS.push({ kind: "a1", types: ["a1"], name: A1.name, circ: A1, info: "Baseline architecture A1: coded-mask imager, 47-station VHF alert network" });
+  const missing = Object.keys(SAT_INFO).filter(n => !have.has(n) && !approx);
+  tleMeta = { fetched: tle && tle.fetched, source: tle && tle.source, approx, stale: tle && tle.stale, missing };
+  const p = $("#p-tle");
+  p.innerHTML = approx ? `<span class="dot warn"></span>Orbits: approximate (offline)` :
+    `<span class="dot ${tle.stale ? "warn" : "ok"}"></span>Orbits: ${SATS.length - 1} live · TLE ${tle.fetched ? tle.fetched.slice(5, 16) : ""}`;
+  p.title = (tle && tle.source || "") + (missing.length ? `\nNo current elements: ${missing.join(", ")}` : "");
+}
+function tleEpoch(l1) {
+  const y = +l1.slice(18, 20), d = +l1.slice(20, 32);
+  return new Date(Date.UTC(y < 57 ? 2000 + y : 1900 + y, 0, 1) + (d - 1) * 86400000);
+}
+
+const FILES = ["arch_summary", "mc_draws", "cdf", "validation", "saa_orbit", "link_budget", "sweep_mask", "sweep_orbit", "sweep_timing", "sensitivity", "run_info"];
+async function loadSim() {
+  const out = {};
+  await Promise.all(FILES.map(async f => { try { out[f] = (await getJSON(DATA_BASE + f + ".json")).rows; } catch (e) { out[f] = []; } }));
+  DATA = out;
+  const info = Object.fromEntries((DATA.run_info || []).map(r => [r.key, r.value]));
+  DATA.info = info;
+  $("#p-run").textContent = info.mode ? `Burst sky: ${info.mode} · ${info.draws} draws × ${info.years} yr · generated ${info.generated}` : "No simulation datasets found";
+  renderTiles(); renderTab();
+}
+
+/* ------------------------------------------------------------------ globe */
+const canvas = $("#globe"), ctx = canvas.getContext("2d"), wrap = $("#gwrap");
+let W = 0, H = 0, DPR = 1, view = "globe", zoom = 1, rot = [-10, -25, 0], spin = true, allTracks = false, follow = false;
+let land = null, borders = null, selected = null, hover = null, hits = [];
+const graticule = d3.geoGraticule10();
+let proj = d3.geoOrthographic(), path = d3.geoPath(proj, ctx);
+
+function resize() {
+  DPR = window.devicePixelRatio || 1; W = wrap.clientWidth; H = wrap.clientHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR; canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  setProj(); draw();
+}
+function setProj() {
+  if (view === "globe") {
+    proj = d3.geoOrthographic().clipAngle(90).translate([W / 2, H / 2 + 10]).scale(Math.min(W, H) * 0.42 * zoom).rotate(rot).precision(0.3);
+  } else {
+    proj = d3.geoEquirectangular().rotate([rot[0], 0]).fitExtent([[16, 60], [W - 16, H - 50]], { type: "Sphere" });
+    proj.scale(proj.scale() * zoom);
+  }
+  path = d3.geoPath(proj, ctx);
+}
+// screen position of an object at altitude (orthographic projection lifted off the surface)
+function screenAt(lon, lat, alt) {
+  if (view !== "globe" || !alt || alt > 2500) { const p = proj([lon, lat]); if (!p) return null; if (view === "globe" && !visible(lon, lat)) return null; return p; }
+  const r = d3.geoRotation(proj.rotate())([lon, lat]), l = r[0] * RAD, f = r[1] * RAD, k = (RE + alt) / RE, s = proj.scale(), t = proj.translate();
+  const x = Math.cos(f) * Math.sin(l) * k, y = Math.sin(f) * k, front = Math.cos(f) * Math.cos(l) > 0;
+  if (!front && Math.hypot(x, y) < 1) return null;
+  return [t[0] + s * x, t[1] - s * y];
+}
+function visible(lon, lat) { const r = d3.geoRotation(proj.rotate())([lon, lat]); return Math.cos(r[1] * RAD) * Math.cos(r[0] * RAD) > 0; }
+
+let live = [];   // current sat states
+function draw() {
+  if (!W) return;
+  const now = simNow(), sun = sunSub(now);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  hits = [];
+  // ocean
+  ctx.beginPath(); path({ type: "Sphere" });
+  if (view === "globe") {
+    const t = proj.translate(), s = proj.scale(), g = ctx.createRadialGradient(t[0] - s * .3, t[1] - s * .3, s * .1, t[0], t[1], s);
+    g.addColorStop(0, "#1b3358"); g.addColorStop(1, "#0d1a33"); ctx.fillStyle = g;
+  } else ctx.fillStyle = "#11223f";
+  ctx.fill();
+  ctx.beginPath(); path(graticule); ctx.strokeStyle = "rgba(140,170,220,.10)"; ctx.lineWidth = .7; ctx.stroke();
+  if (land) { ctx.beginPath(); path(land); ctx.fillStyle = "#2a3b5e"; ctx.fill(); ctx.beginPath(); path(borders); ctx.strokeStyle = "rgba(160,185,230,.22)"; ctx.lineWidth = .5; ctx.stroke(); }
+  if (LAYERS.night.on) {
+    const anti = [sun.lon + 180, -sun.lat];
+    ctx.beginPath(); path(d3.geoCircle().center(anti).radius(90)()); ctx.fillStyle = "rgba(3,6,18,.45)"; ctx.fill();
+    ctx.beginPath(); path(d3.geoCircle().center(anti).radius(72)()); ctx.fillStyle = "rgba(3,6,18,.18)"; ctx.fill();
+    const sp = view === "globe" ? (visible(sun.lon, sun.lat) ? proj([sun.lon, sun.lat]) : null) : proj([sun.lon, sun.lat]);
+    if (sp) { ctx.beginPath(); ctx.arc(sp[0], sp[1], 6, 0, 7); ctx.fillStyle = "#ffd75e"; ctx.shadowColor = "#ffd75e"; ctx.shadowBlur = 14; ctx.fill(); ctx.shadowBlur = 0; hits.push({ x: sp[0], y: sp[1], obj: { kind: "sun", name: "Subsolar point", lat: sun.lat, lon: sun.lon } }); }
+  }
+  ctx.beginPath(); path({ type: "Sphere" }); ctx.strokeStyle = "rgba(120,170,255,.35)"; ctx.lineWidth = 1; ctx.stroke();
+  if (LAYERS.saa.on && SAA) { ctx.beginPath(); path(SAA.feature); ctx.fillStyle = "rgba(255,93,115,.22)"; ctx.fill(); }
+
+  // live satellites
+  live = SATS.map(s => ({ s, p: satPos(s, now) })).filter(x => x.p);
+  const a1 = live.find(x => x.s.kind === "a1");
+  if (follow && a1 && !dragging) { rot[0] = -a1.p.lon; if (view === "globe") rot[1] = -a1.p.lat * .6; setProj(); }
+
+  if (LAYERS.vhfcov.on) {
+    const ang = covAngle(A1.alt, 5);
+    ctx.beginPath(); STATIONS.forEach(st => path(d3.geoCircle().center([st.lon, st.lat]).radius(ang)()));
+    ctx.fillStyle = "rgba(127,156,255,.06)"; ctx.fill(); ctx.strokeStyle = "rgba(127,156,255,.25)"; ctx.lineWidth = .6; ctx.stroke();
+  }
+  // tracks + footprints
+  for (const x of live) {
+    const isSel = selected && selected.name === x.s.name, isA1 = x.s.kind === "a1";
+    if (!(isSel || (isA1 && LAYERS.a1.on) || (allTracks && LAYERS.sat.on && x.p.alt < 2500))) continue;
+    if (x.p.alt > 2500 && !isSel) continue;
+    const per = Math.min(x.p.period || 95, 200);
+    ctx.beginPath(); path(track(x.s, now, per * .5, 0, 1)); ctx.setLineDash([3, 4]); ctx.strokeStyle = isA1 ? "rgba(255,93,115,.45)" : "rgba(255,255,255,.25)"; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.beginPath(); path(track(x.s, now, 0, per * 1.0, 1)); ctx.setLineDash([]); ctx.strokeStyle = isA1 ? "rgba(255,93,115,.85)" : (isSel ? "rgba(255,255,255,.7)" : "rgba(255,255,255,.28)"); ctx.lineWidth = isA1 || isSel ? 1.6 : 1; ctx.stroke();
+    if (isSel || isA1) { ctx.beginPath(); path(d3.geoCircle().center([x.p.lon, x.p.lat]).radius(covAngle(x.p.alt, 0))()); ctx.fillStyle = isA1 ? "rgba(255,93,115,.07)" : "rgba(255,255,255,.06)"; ctx.fill(); ctx.strokeStyle = isA1 ? "rgba(255,93,115,.4)" : "rgba(255,255,255,.3)"; ctx.lineWidth = .8; ctx.stroke(); }
+  }
+  // A1 - VHF contact lines
+  let contacts = [];
+  if (a1) contacts = STATIONS.map(st => ({ st, el: elevation(st, a1.p) })).filter(c => c.el >= 5);
+  if (a1 && LAYERS.a1.on && LAYERS.vhf.on) {
+    const pa = screenAt(a1.p.lon, a1.p.lat, a1.p.alt);
+    contacts.forEach(c => { const ps = screenAt(c.st.lon, c.st.lat, 0); if (pa && ps) { ctx.beginPath(); ctx.moveTo(ps[0], ps[1]); ctx.lineTo(pa[0], pa[1]); ctx.strokeStyle = "rgba(61,220,151,.75)"; ctx.lineWidth = 1.2; ctx.stroke(); } });
+  }
+  const cset = new Set(contacts.map(c => c.st));
+  // ground points
+  const showLabels = zoom >= 1.7 || view === "map" && zoom >= 1.3;
+  if (LAYERS.vhf.on) STATIONS.forEach(st => mark(st, COL.vhf, cset.has(st) ? 4 : 2.6, "diamond", false, cset.has(st)));
+  SITES.forEach(s => { if (s.types.some(t => LAYERS[t].on)) mark(s, COL[s.types.find(t => LAYERS[t].on)], 4.2, "tri", showLabels); });
+  if (LAYERS.stake.on) STAKEHOLDERS.forEach(s => mark(s, COL.stake, 4.6, "sq", showLabels));
+  // satellites on top
+  for (const x of live) {
+    const isA1 = x.s.kind === "a1";
+    if (isA1 ? !LAYERS.a1.on : !LAYERS.sat.on) continue;
+    const p = screenAt(x.p.lon, x.p.lat, x.p.alt); if (!p) continue;
+    const isSel = selected && selected.name === x.s.name, col = isA1 ? COL.a1 : COL.sat;
+    if (x.p.alt > 2500) { ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, 7); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke(); }
+    ctx.save(); ctx.translate(p[0], p[1]);
+    ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = isA1 || isSel ? 12 : 6;
+    ctx.fillRect(-3.5, -3.5, 7, 7); ctx.fillRect(-9, -1, 5, 2); ctx.fillRect(4, -1, 5, 2);
+    ctx.restore();
+    if (isSel || isA1) { ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, 7); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke(); }
+    label(p, x.s.kind === "a1" ? "A1 (sim)" : x.s.name, col, isA1 || isSel);
+    hits.push({ x: p[0], y: p[1], obj: x.s, r: 12 });
+  }
+  if (selected && selected.kind !== "sat" && selected.kind !== "a1" && selected.lat != null) {
+    const p = screenAt(selected.lon, selected.lat, 0);
+    if (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 10, 0, 7); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke(); label(p, selected.name, "#fff", true); }
+  }
+  updateHud(now, sun, a1, contacts);
+  return { now, sun, a1, contacts };
+}
+function mark(o, col, r, shape, lab, hi) {
+  const p = screenAt(o.lon, o.lat, 0); if (!p) return;
+  ctx.beginPath();
+  if (shape === "sq") ctx.rect(p[0] - r, p[1] - r, 2 * r, 2 * r);
+  else if (shape === "tri") { ctx.moveTo(p[0], p[1] - r * 1.2); ctx.lineTo(p[0] + r, p[1] + r * .8); ctx.lineTo(p[0] - r, p[1] + r * .8); ctx.closePath(); }
+  else { ctx.moveTo(p[0], p[1] - r); ctx.lineTo(p[0] + r, p[1]); ctx.lineTo(p[0], p[1] + r); ctx.lineTo(p[0] - r, p[1]); ctx.closePath(); }
+  ctx.fillStyle = hi ? COL.radio : col; ctx.fill(); ctx.strokeStyle = "rgba(5,10,25,.8)"; ctx.lineWidth = 1; ctx.stroke();
+  if (lab || (hover && hover === o)) label(p, o.name, col, false);
+  hits.push({ x: p[0], y: p[1], obj: o, r: 8 });
+}
+function label(p, txt, col, strong) {
+  ctx.font = (strong ? "600 " : "") + "11px Segoe UI, system-ui, sans-serif";
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(8,12,26,.85)"; ctx.strokeText(txt, p[0] + 10, p[1] - 8);
+  ctx.fillStyle = strong ? col : "rgba(230,235,245,.85)"; ctx.fillText(txt, p[0] + 10, p[1] - 8);
+}
+
+/* ------------------------------------------------------------------ HUD, table, log */
+let lastA1 = { saa: null, ecl: null, contacts: new Set() };
+const LOG = [];
+function updateHud(now, sun, a1, contacts) {
+  const t = now.toISOString();
+  $("#utc").textContent = t.slice(11, 19);
+  $("#utcdate").textContent = t.slice(0, 10) + " UTC" + (speed > 1 ? ` · ${speed}× sim time` : " · live");
+  if (!a1) return;
+  const inSaa = saaAt(a1.p.lat, a1.p.lon), ecl = inShadow(a1.p, sun);
+  const best = contacts.sort((a, b) => b.el - a.el)[0];
+  $("#hud").innerHTML = `<div style="color:var(--c-a1);font-weight:600;margin-bottom:4px">A1 spacecraft (simulated)</div>
+    <div class="row"><span>Position</span><b>${fmt(a1.p.lat)}°, ${fmt(a1.p.lon)}°</b></div>
+    <div class="row"><span>Altitude</span><b>${fmt(a1.p.alt, 0)} km · ${A1.inc}°</b></div>
+    <div class="row"><span>VHF contact</span><b style="color:${best ? "var(--ok)" : "var(--muted)"}">${best ? `${contacts.length} stn · ${fmt(best.el, 0)}° el` : "none"}</b></div>
+    <div class="row"><span>SAA (IGRF-14)</span><b style="color:${inSaa ? "var(--bad)" : "var(--ok)"}">${inSaa ? "inside: trigger off" : "clear"}</b></div>
+    <div class="row"><span>Illumination</span><b>${ecl ? "eclipse" : "sunlit"}</b></div>
+    <div class="row"><span>Subsolar point</span><b>${fmt(sun.lat)}°, ${fmt(sun.lon)}°</b></div>`;
+  // events
+  const cs = new Set(contacts.map(c => c.st.name));
+  if (lastA1.saa !== null) {
+    if (inSaa !== lastA1.saa) addLog(now, inSaa ? "Entered SAA: trigger disabled" : "Left SAA: trigger enabled");
+    if (ecl !== lastA1.ecl) addLog(now, ecl ? "Entered eclipse" : "Sunrise");
+    cs.forEach(n => { if (!lastA1.contacts.has(n)) addLog(now, "AOS " + n); });
+    lastA1.contacts.forEach(n => { if (!cs.has(n)) addLog(now, "LOS " + n); });
+  }
+  lastA1 = { saa: inSaa, ecl, contacts: cs };
+}
+function addLog(now, msg) {
+  LOG.unshift([now.toISOString().slice(11, 19), msg]); LOG.length = Math.min(LOG.length, 60);
+  $("#log").innerHTML = LOG.map(([t, m]) => `<div><span>${t}</span><span>${m}</span></div>`).join("");
+}
+function updateTable(now, sun) {
+  const tb = $("#sattab tbody");
+  const rows = live.map(x => {
+    const fl = [];
+    if (x.p.alt < 2500 && saaAt(x.p.lat, x.p.lon)) fl.push('<span class="flag saa">SAA</span>');
+    if (inShadow(x.p, sun)) fl.push('<span class="flag ecl">ecl</span>');
+    if (x.s.kind === "a1" && STATIONS.some(st => elevation(st, x.p) >= 5)) fl.push('<span class="flag vhf">VHF</span>');
+    if (x.s.approx) fl.push('<span class="flag ecl">approx</span>');
+    const nm = x.s.kind === "a1" ? '<b style="color:var(--c-a1)">A1 (sim)</b>' : x.s.name;
+    return `<tr class="click${selected && selected.name === x.s.name ? " sel" : ""}" data-n="${x.s.name}"><td>${nm}</td><td>${fmt(x.p.lat)}</td><td>${fmt(x.p.lon)}</td><td>${x.p.alt > 9999 ? (x.p.alt / 1000).toFixed(0) + "k" : fmt(x.p.alt, 0)}</td><td>${fl.join("") || '<span style="color:var(--dim)">—</span>'}</td></tr>`;
+  });
+  if (tleMeta && tleMeta.missing.length) rows.push(`<tr><td colspan="5" style="color:var(--dim);white-space:normal">No current elements from CelesTrak: ${tleMeta.missing.join(", ")}</td></tr>`);
+  tb.innerHTML = rows.join("");
+  tb.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => select(SATS.find(s => s.name === tr.dataset.n), true));
+}
+
+/* ------------------------------------------------------------------ selection detail */
+function select(o, center) {
+  selected = o; renderList(); renderDetail();
+  if (center && o) {
+    let lat = o.lat, lon = o.lon;
+    if (o.kind === "sat" || o.kind === "a1") { const p = satPos(o, simNow()); if (p) { lat = p.lat; lon = p.lon; } }
+    if (lat != null) { spin = false; $("#b-spin").classList.remove("on"); follow = false; $("#b-follow").classList.remove("on"); tweenTo([-lon, view === "globe" ? -lat : 0]); }
+  }
+  draw();
+}
+function tweenTo(target) {
+  const r0 = rot.slice(), dl = ((target[0] - r0[0] + 540) % 360) - 180;
+  d3.select({}).transition().duration(900).tween("r", () => t => { rot = [r0[0] + dl * t, r0[1] + (target[1] - r0[1]) * t, 0]; setProj(); draw(); });
+}
+function renderDetail() {
+  const el = $("#detail"), o = selected, now = simNow(), sun = sunSub(now);
+  if (!o) { el.innerHTML = `<p class="dsub" style="margin-top:2px">Click a marker on the globe or an entry in the asset list to see its role, live position and observing conditions.</p>
+    <div class="kv"><dt>Stakeholders</dt><dd>${STAKEHOLDERS.length}</dd><dt>Ground sites</dt><dd>${SITES.length} (${SITES.reduce((a, s) => a + s.inst.length, 0)} facilities)</dd><dt>VHF stations</dt><dd>${STATIONS.length}</dd><dt>Spacecraft</dt><dd>${SATS.length - 1} live + A1 (sim)</dd></div>`; return; }
+  const kindName = { stake: "Stakeholder", site: "Ground observatory", vhf: "VHF alert station", sat: "Space observatory", a1: "Simulated mission", sun: "Sun" }[o.kind];
+  let h = `<p class="dtitle">${o.name}</p><p class="dsub">${kindName}${o.role ? " · " + o.role : ""}</p>`;
+  if (o.kind === "sat" || o.kind === "a1") {
+    const p = satPos(o, now); const a1 = o.kind === "a1";
+    h += `<div class="kv"><dt>Sub-point</dt><dd>${fmt(p.lat, 2)}°, ${fmt(p.lon, 2)}°</dd><dt>Altitude</dt><dd>${fmt(p.alt, 0)} km</dd>
+      <dt>Period</dt><dd>${fmt(p.period, 1)} min</dd>
+      ${o.satrec ? `<dt>Inclination</dt><dd>${fmt(o.satrec.inclo * DEG, 2)}°</dd><dt>NORAD</dt><dd>${o.catnr}</dd><dt>TLE epoch</dt><dd>${o.epoch.toISOString().slice(0, 16).replace("T", " ")} UTC</dd>` : `<dt>Inclination</dt><dd>${o.circ.inc}°</dd><dt>Elements</dt><dd>${a1 ? "circular, notional phasing" : "approximate (offline)"}</dd>`}
+      <dt>Illumination</dt><dd>${inShadow(p, sun) ? "eclipse" : "sunlit"}</dd>
+      ${p.alt < 2500 ? `<dt>In SAA</dt><dd>${saaAt(p.lat, p.lon) ? '<span class="bad">yes</span>' : "no"}</dd>` : ""}</dl>`;
+    h += `<p class="dsub" style="margin-top:10px">${o.info}</p>`;
+    if (a1) { const cs = STATIONS.map(st => ({ st, el: elevation(st, p) })).filter(c => c.el >= 5).sort((a, b) => b.el - a.el); h += `<div class="tags">${cs.length ? cs.map(c => `<span class="tag">${c.st.name} · ${fmt(c.el, 0)}°</span>`).join("") : '<span class="tag">no VHF station in view</span>'}</div>`; }
+  } else if (o.kind === "sun") {
+    h += `<div class="kv"><dt>Sub-point</dt><dd>${fmt(o.lat, 2)}°, ${fmt(o.lon, 2)}°</dd></div>`;
+  } else {
+    const alt = sunAlt(o.lat, o.lon, sun);
+    const cond = alt < -18 ? ['ok', 'Astronomical night'] : alt < -12 ? ['ok', 'Nautical twilight'] : alt < 0 ? ['warn', 'Twilight'] : ['bad', 'Daytime'];
+    h += `<div class="kv"><dt>Location</dt><dd>${fmt(o.lat, 3)}°, ${fmt(o.lon, 3)}°</dd>${o.alt != null ? `<dt>Elevation</dt><dd>${o.alt} m</dd>` : ""}
+      <dt>Sun altitude</dt><dd>${fmt(alt, 1)}°</dd><dt>Conditions</dt><dd class="${cond[0]}">${cond[1]}</dd>`;
+    const a1 = live.find(x => x.s.kind === "a1");
+    if (a1) { const e = elevation(o, a1.p); h += `<dt>A1 elevation</dt><dd>${fmt(e, 1)}° ${e >= 5 ? '<span class="ok">(in view)</span>' : ""}</dd>`; }
+    h += `</div>`;
+    if (o.note) h += `<p class="dsub" style="margin-top:10px">${o.note}</p>`;
+    if (o.inst) h += `<div class="tags">${o.inst.map(i => `<span class="tag">${i}</span>`).join("")}</div>`;
+  }
+  h += `<div style="margin-top:10px"><button class="btn" id="b-clear">Clear selection</button></div>`;
+  el.innerHTML = h; $("#b-clear").onclick = () => select(null);
+}
+
+/* ------------------------------------------------------------------ layers + list */
+function renderLayers() {
+  const cnt = { stake: STAKEHOLDERS.length, opt: SITES.filter(s => s.types.includes("opt")).length, vhe: SITES.filter(s => s.types.includes("vhe")).length,
+    radio: SITES.filter(s => s.types.includes("radio")).length, gw: SITES.filter(s => s.types.includes("gw")).length, vhf: STATIONS.length,
+    sat: SATS.filter(s => s.kind === "sat").length, a1: 1, saa: SAA ? SAA.cells : 0 };
+  $("#layers").innerHTML = Object.entries(LAYERS).map(([k, L]) => `<label class="layer"><input type="checkbox" data-k="${k}" ${L.on ? "checked" : ""}>
+    <span class="sw ${L.sq ? "sq" : ""}" style="background:${L.col}"></span>${L.label}<span class="n">${cnt[k] != null && k !== "saa" ? cnt[k] : ""}</span></label>`).join("");
+  $("#layers").querySelectorAll("input").forEach(i => i.onchange = () => { LAYERS[i.dataset.k].on = i.checked; renderList(); draw(); });
+}
+function renderList() {
+  const q = $("#q").value.trim().toLowerCase();
+  const m = o => !q || o.name.toLowerCase().includes(q) || (o.inst || []).some(i => i.toLowerCase().includes(q)) || (o.role || "").toLowerCase().includes(q);
+  const groups = [
+    ["Simulated mission", SATS.filter(s => s.kind === "a1"), COL.a1, () => "sim"],
+    ["Space observatories", SATS.filter(s => s.kind === "sat"), COL.sat, s => s.approx ? "approx" : "live"],
+    ["Stakeholders", STAKEHOLDERS, COL.stake, s => ""],
+    ["Ground observatories", SITES, null, s => s.inst.length + ""],
+    ["VHF alert stations", STATIONS, COL.vhf, () => ""],
+  ];
+  $("#alist").innerHTML = groups.map(([g, arr, col, k]) => {
+    const it = arr.filter(m); if (!it.length) return "";
+    return `<div class="grp">${g} · ${it.length}</div><ul class="alist">${it.map(o => `<li data-g="${g}" data-n="${o.name.replace(/"/g, "&quot;")}" class="${selected === o ? "sel" : ""}"><span class="sw" style="background:${col || COL[o.types[0]]}"></span>${o.name}<span class="k">${k(o)}</span></li>`).join("")}</ul>`;
+  }).join("");
+  $("#alist").querySelectorAll("li").forEach(li => li.onclick = () => {
+    const all = [...SATS, ...STAKEHOLDERS, ...SITES, ...STATIONS]; select(all.find(o => o.name === li.dataset.n), true);
+  });
+}
+
+/* ------------------------------------------------------------------ interaction */
+let dragging = false;
+d3.select(canvas).call(d3.drag()
+  .on("start", () => { dragging = true; })
+  .on("drag", e => { const k = 75 / proj.scale(); rot[0] += e.dx * k * (view === "globe" ? 1 : 2.5); if (view === "globe") rot[1] = Math.max(-89, Math.min(89, rot[1] - e.dy * k)); follow = false; $("#b-follow").classList.remove("on"); setProj(); draw(); })
+  .on("end", () => { dragging = false; }));
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.max(.7, Math.min(8, zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); setProj(); draw(); }, { passive: false });
+function nearest(mx, my) { let b = null, bd = 1e9; for (const h of hits) { const d = Math.hypot(h.x - mx, h.y - my); if (d < (h.r || 8) && d < bd) { b = h; bd = d; } } return b; }
+canvas.addEventListener("mousemove", e => {
+  const r = canvas.getBoundingClientRect(), h = nearest(e.clientX - r.left, e.clientY - r.top), tip = $("#tip");
+  canvas.style.cursor = h ? "pointer" : "grab";
+  if (h) { tip.style.display = "block"; tip.style.left = (h.x + 14) + "px"; tip.style.top = (h.y + 10) + "px";
+    const o = h.obj; tip.innerHTML = `<b>${o.name}</b><br><span style="color:var(--muted)">${o.role || (o.inst ? o.inst.slice(0, 2).join(", ") : o.info || "")}</span>`; }
+  else tip.style.display = "none";
+});
+canvas.addEventListener("mouseleave", () => $("#tip").style.display = "none");
+canvas.addEventListener("click", e => { if (e.defaultPrevented) return; const r = canvas.getBoundingClientRect(), h = nearest(e.clientX - r.left, e.clientY - r.top); select(h ? h.obj : null, false); });
+
+$("#viewseg").querySelectorAll("button").forEach(b => b.onclick = () => { view = b.dataset.v; $("#viewseg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); zoom = 1; if (view === "map") rot[1] = 0; setProj(); draw(); });
+$("#b-spin").onclick = e => { spin = !spin; e.target.classList.toggle("on", spin); if (spin) { follow = false; $("#b-follow").classList.remove("on"); } };
+$("#b-tracks").onclick = e => { allTracks = !allTracks; e.target.classList.toggle("on", allTracks); draw(); };
+$("#b-follow").onclick = e => { follow = !follow; e.target.classList.toggle("on", follow); if (follow) { spin = false; $("#b-spin").classList.remove("on"); } draw(); };
+$("#zin").onclick = () => { zoom = Math.min(8, zoom * 1.3); setProj(); draw(); };
+$("#zout").onclick = () => { zoom = Math.max(.7, zoom / 1.3); setProj(); draw(); };
+$("#zreset").onclick = () => { zoom = 1; rot = [-10, view === "globe" ? -25 : 0, 0]; setProj(); draw(); };
+$("#q").oninput = renderList;
+$("#speed").querySelectorAll("button").forEach(b => b.onclick = () => {
+  simNow(); speed = +b.dataset.x; if (speed === 1) simOffset = 0;
+  $("#speed").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+});
+window.addEventListener("resize", () => { clearTimeout(window._rt); window._rt = setTimeout(() => { resize(); renderTab(); }, 150); });
+
+/* ------------------------------------------------------------------ analytics */
+const ARCH_COL = d3.scaleOrdinal(["#4cc9f0", "#7f9cff", "#ffb020", "#ff7eb6", "#3ddc97", "#b388ff", "#ff8a5b", "#e6ebf5"]);
+function renderTiles() {
+  const A = DATA.arch_summary || []; const a1 = A.find(r => r.arch === "A1 Imager (VHF)") || {};
+  const best = A.slice().sort((a, b) => b.P_both - a.P_both)[0] || {};
+  const t = [
+    ["A1 imager · R-01 alerts / yr", fmt(a1.tier2_p50), `required ≥ 72 · p10–p90 ${fmt(a1.tier2_p10, 0)}–${fmt(a1.tier2_p90, 0)}`, a1.tier2_p50 >= 72],
+    ["A1 imager · R-02 alerts / yr", fmt(a1.tier1_p50), `required ≥ 60 · p10–p90 ${fmt(a1.tier1_p10, 0)}–${fmt(a1.tier1_p90, 0)}`, a1.tier1_p50 >= 60],
+    ["A1 imager · redshifts / yr", fmt(a1.redshift_p50), "via EP-FXT X-ray chain", null],
+    ["A1 imager · median alert latency", fmt(a1.lat_med_s) + " s", `${pct(a1.f_lat30)} within 30 s · 47 VHF stations`, null],
+    ["Best architecture · P(R-01 and R-02)", pct(best.P_both), best.arch || "—", best.P_both >= .9],
+  ];
+  $("#tiles").innerHTML = t.map(([l, v, s, ok]) => `<div class="tile"><div class="l">${l}</div><div class="v ${ok === true ? "ok" : ok === false ? "bad" : ""}">${v}</div><div class="s">${s}</div></div>`).join("");
+}
+let TAB = "yields";
+$("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => { TAB = b.dataset.t; $("#tabs").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); renderTab(); });
+const METRICS = { tier2: ["R-01 alerts (≤16.7′, ≤15 min)", 72], tier1: ["R-02 alerts (≤2°, ≤60 s)", 60], detected: ["GRBs detected", null], xray: ["X-ray afterglow refinements", null],
+  redshift: ["Redshifts", null], vhe: ["VHE (CTAO-LST) detections", null], optical_early: ["Early optical (robotic)", null], optical_wide: ["Wide-field optical", null], sgrb: ["Short GRBs", null] };
+let metric = "tier2";
+function card(id, title, cap, extra = "") { return `<div class="card"><h4>${title}</h4><p class="c">${cap}</p>${extra}<div class="chart" id="${id}"></div></div>`; }
+function renderTab() {
+  const tb = $("#tabbody"); if (!DATA.arch_summary) return;
+  if (TAB === "yields") {
+    tb.innerHTML = `<div class="cgrid">${card("c1", "Alerts per year delivered to each stakeholder", "Bars: median of Monte Carlo draws; whiskers: 10th–90th percentile; dashed line: requirement.",
+      `<div style="margin-bottom:8px"><select id="msel" class="btn">${Object.entries(METRICS).map(([k, [l]]) => `<option value="${k}" ${k === metric ? "selected" : ""}>${l}</option>`).join("")}</select></div>`)}
+      ${card("c2", "Follow-up chain, A1 imager", "Median yearly yield at each follow-up stakeholder for the baseline architecture.")}</div>`;
+    $("#msel").onchange = e => { metric = e.target.value; renderTab(); };
+    const [lab, req] = METRICS[metric];
+    hbars("#c1", DATA.arch_summary.map(r => ({ k: r.arch, v: r[metric + "_p50"], lo: r[metric + "_p10"], hi: r[metric + "_p90"] })), req, lab);
+    const a1 = DATA.arch_summary.find(r => r.arch === "A1 Imager (VHF)") || DATA.arch_summary[0];
+    hbars("#c2", ["detected", "tier2", "tier1", "xray", "redshift", "optical_early", "optical_wide", "sgrb", "vhe"].map(m => ({ k: METRICS[m][0], v: a1[m + "_p50"], lo: a1[m + "_p10"], hi: a1[m + "_p90"], col: "#4cc9f0" })), null, "per year", 190);
+  } else if (TAB === "req") {
+    tb.innerHTML = `<div class="cgrid">${card("c1", "Probability of meeting the requirements", "Share of Monte Carlo draws in which each architecture meets R-01, R-02 and both.")}
+      ${card("c2", "R-01 yield per Monte Carlo draw", "Each dot is one draw (uncertain inputs resampled). Dashed: 72/yr requirement.")}</div>`;
+    grouped("#c1", DATA.arch_summary.map(r => r.arch), [["P(R-01)", "P_R01", "#4cc9f0"], ["P(R-02)", "P_R02", "#7f9cff"], ["P(both)", "P_both", "#3ddc97"]], DATA.arch_summary);
+    strip("#c2", DATA.mc_draws, 72);
+  } else if (TAB === "lat") {
+    const arches = [...new Set(DATA.cdf.map(r => r.arch))];
+    tb.innerHTML = `<div class="cgrid">${card("c1", "Alert latency distribution", "Cumulative share of alerts versus time from trigger to ground (log scale).")}
+      ${card("c2", "Localisation accuracy distribution", "Cumulative share of alerts versus 90% error radius (log scale). Dashed: R-01 16.7′ and R-02 2°.")}</div>`;
+    lines("#c1", arches.map(a => ({ name: a, pts: DATA.cdf.filter(r => r.arch === a && r.lat_s > 0).map(r => [r.lat_s, r.q]) })), { xlog: true, xl: "latency (s)", yl: "cumulative share", vx: [60, 900] });
+    lines("#c2", arches.map(a => ({ name: a, pts: DATA.cdf.filter(r => r.arch === a && r.r90_deg > 0).map(r => [r.r90_deg, r.q]) })), { xlog: true, xl: "r90 (deg)", yl: "cumulative share", vx: [16.7 / 60, 2] });
+  } else if (TAB === "orbit") {
+    const hs = [...new Set(DATA.saa_orbit.map(r => r.h_km))];
+    tb.innerHTML = `<div class="cgrid">${card("c1", "Time in the SAA versus orbit", "IGRF-14 |B| < 22 200 nT rule; fraction of orbit time with the trigger disabled.")}
+      ${card("c2", "R-01 yield versus orbit (A1 imager)", "Sweep over altitude and inclination.")}</div>`;
+    lines("#c1", hs.map(h => ({ name: h + " km", pts: DATA.saa_orbit.filter(r => r.h_km === h).map(r => [r.inc_deg, r.saa_frac * 100]) })), { xl: "inclination (deg)", yl: "time in SAA (%)", vx: [28.5] });
+    const h2 = [...new Set(DATA.sweep_orbit.map(r => r.h_km))];
+    lines("#c2", h2.map(h => ({ name: h + " km", pts: DATA.sweep_orbit.filter(r => r.h_km === h).map(r => [r.inc_deg, r.tier2]) })), { xl: "inclination (deg)", yl: "R-01 alerts / yr", hy: 72, vx: [28.5] });
+  } else if (TAB === "design") {
+    const Hs = [...new Set(DATA.sweep_mask.map(r => r.H_mm))], Ns = [...new Set(DATA.sweep_timing.map(r => r.N))];
+    tb.innerHTML = `<div class="cgrid">${card("c1", "Coded-mask trade: detector area", "R-01 yield versus detector area, per mask height. Top axis would map to payload mass (ECLAIRs-anchored).")}
+      ${card("c2", "Timing constellation trade", "R-02 yield versus clock accuracy, per number of satellites.")}
+      ${card("c3", "Sensitivity of R-01 yield (A1)", "Spearman rank correlation of each uncertain input with the R-01 yield.")}
+      ${card("c4", "Payload mass versus detector area", "ECLAIRs-anchored scaling (1024 cm² → 89.6 kg).")}</div>`;
+    lines("#c1", Hs.map(h => ({ name: "H = " + h + " mm", pts: DATA.sweep_mask.filter(r => r.H_mm === h).map(r => [r.area_cm2, r.tier2]) })), { xl: "detector area (cm²)", yl: "R-01 alerts / yr", hy: 72 });
+    lines("#c2", Ns.map(n => ({ name: n + " satellites", pts: DATA.sweep_timing.filter(r => r.N === n).map(r => [r.sig_ms, r.tier1]) })), { xlog: true, xl: "timing accuracy σ (ms)", yl: "R-02 alerts / yr", hy: 60 });
+    const sens = DATA.sensitivity.filter(r => r.case.includes("Coded-mask imager | tier2"));
+    hbars("#c3", sens.map(r => ({ k: r.param, v: r.rho, col: r.rho >= 0 ? "#3ddc97" : "#ff5d73" })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), null, "Spearman ρ", 120, true);
+    const mm = [...new Map(DATA.sweep_mask.map(r => [r.area_cm2, r.mass_kg])).entries()];
+    lines("#c4", [{ name: "payload mass", pts: mm }], { xl: "detector area (cm²)", yl: "mass (kg)" });
+  } else if (TAB === "valid") {
+    tb.innerHTML = `<div class="cgrid"><div class="card"><h4>Model validation</h4><p class="c">Simulator outputs compared with published mission values.</p><div id="t1"></div></div>
+      ${card("c2", "VHF downlink margin versus altitude", "128 B × 2 alert at 600 bit/s to the 47-station network; the link closes above 0 dB.")}
+      <div class="card"><h4>VHF link budget</h4><p class="c">Worst-case slant range at 5° elevation.</p><div id="t2"></div></div>
+      <div class="card"><h4>Architecture summary</h4><p class="c">Medians of the Monte Carlo draws.</p><div id="t3" class="scroll" style="overflow-x:auto"></div></div></div>`;
+    table("#t1", DATA.validation, [["check", "Check", v => v.replace(/_/g, " ")], ["model", "Model", v => typeof v === "number" ? (v < 1 ? fmt(v * 100, 1) + "%" : fmt(v, 1)) : v], ["published", "Published"]]);
+    lines("#c2", [{ name: "margin", pts: DATA.link_budget.map(r => [r.h, r.margin_dB]) }], { xl: "altitude (km)", yl: "link margin (dB)", hy: 0, vx: [535] });
+    table("#t2", DATA.link_budget, [["h", "Alt (km)"], ["slant_km", "Slant (km)", v => fmt(v, 0)], ["fspl_dB", "FSPL (dB)", v => fmt(v, 1)], ["ebn0_dB", "Eb/N0 (dB)", v => fmt(v, 1)], ["margin_dB", "Margin (dB)", v => fmt(v, 1)], ["t_tx_s", "Tx time (s)", v => fmt(v, 2)], ["closes", "Closes", v => v ? '<span class="ok">yes</span>' : '<span class="bad">no</span>']]);
+    table("#t3", DATA.arch_summary, [["arch", "Architecture"], ["tier2_p50", "R-01/yr", v => fmt(v)], ["tier1_p50", "R-02/yr", v => fmt(v)], ["redshift_p50", "z/yr", v => fmt(v)], ["lat_med_s", "Latency (s)", v => fmt(v)], ["r90_med_arcmin", "r90 (′)", v => fmt(v)], ["P_both", "P(both)", pct]]);
+  }
+}
+function table(sel, rows, cols) {
+  $(sel).innerHTML = `<table><thead><tr>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(c => `<td>${c[2] ? c[2](r[c[0]]) : r[c[0]]}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function tipFor(el) { let t = el.querySelector(".tip"); if (!t) { t = document.createElement("div"); t.className = "tip"; el.appendChild(t); } return t; }
+function hbars(sel, rows, req, xl, lm = 150, signed = false) {
+  const el = $(sel), w = el.clientWidth, bh = 26, m = { t: 8, r: 24, b: 34, l: lm }, h = m.t + m.b + rows.length * bh;
+  const ext = signed ? [Math.min(0, d3.min(rows, r => r.v)), Math.max(0, d3.max(rows, r => r.v))] : [0, d3.max(rows, r => Math.max(r.hi ?? r.v, req || 0)) * 1.08];
+  const x = d3.scaleLinear().domain(ext).nice().range([m.l, w - m.r]), y = d3.scaleBand(rows.map(r => r.k), [m.t, h - m.b]).padding(.3);
+  const svg = d3.select(el).html("").append("svg").attr("height", h);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(6).tickSize(-(h - m.b - m.t)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(6));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).tickSize(0)).select("path").remove();
+  svg.append("text").attr("x", w - m.r).attr("y", h - 4).attr("text-anchor", "end").text(xl);
+  const tip = tipFor(el);
+  const g = svg.selectAll(".b").data(rows).join("g");
+  g.append("rect").attr("x", r => x(Math.min(0, r.v))).attr("y", r => y(r.k)).attr("width", r => Math.abs(x(r.v) - x(0))).attr("height", y.bandwidth()).attr("rx", 3)
+    .attr("fill", r => r.col || ARCH_COL(r.k)).attr("opacity", .85)
+    .on("mousemove", (e, r) => { tip.style.display = "block"; const p = d3.pointer(e, el); tip.style.left = p[0] + 12 + "px"; tip.style.top = p[1] - 10 + "px"; tip.innerHTML = `<b>${r.k}</b><br>median ${fmt(r.v, 2)}${r.lo != null ? `<br>p10–p90 ${fmt(r.lo)}–${fmt(r.hi)}` : ""}`; })
+    .on("mouseleave", () => tip.style.display = "none");
+  g.filter(r => r.lo != null).append("line").attr("x1", r => x(r.lo)).attr("x2", r => x(r.hi)).attr("y1", r => y(r.k) + y.bandwidth() / 2).attr("y2", r => y(r.k) + y.bandwidth() / 2).attr("stroke", "#e6ebf5").attr("stroke-width", 1.5);
+  g.filter(r => r.lo != null).selectAll(".cap").data(r => [[r.lo, r], [r.hi, r]]).join("line").attr("x1", d => x(d[0])).attr("x2", d => x(d[0])).attr("y1", d => y(d[1].k) + 6).attr("y2", d => y(d[1].k) + y.bandwidth() - 6).attr("stroke", "#e6ebf5");
+  g.append("text").attr("x", r => x(Math.max(r.v, 0)) + 4 + (r.hi != null ? x(r.hi) - x(r.v) : 0)).attr("y", r => y(r.k) + y.bandwidth() / 2 + 4).text(r => fmt(r.v, signed ? 2 : 1)).style("fill", "#e6ebf5");
+  if (req) { svg.append("line").attr("x1", x(req)).attr("x2", x(req)).attr("y1", m.t).attr("y2", h - m.b).attr("stroke", "#ffb020").attr("stroke-dasharray", "5 4").attr("stroke-width", 1.5);
+    svg.append("text").attr("x", x(req) + 4).attr("y", m.t + 10).text("required " + req).style("fill", "#ffb020"); }
+}
+function grouped(sel, cats, series, rows) {
+  const el = $(sel), w = el.clientWidth, h = 300, m = { t: 10, r: 10, b: 50, l: 44 };
+  const x0 = d3.scaleBand(cats, [m.l, w - m.r]).padding(.22), x1 = d3.scaleBand(series.map(s => s[0]), [0, x0.bandwidth()]).padding(.08), y = d3.scaleLinear([0, 1], [h - m.b, m.t]);
+  const svg = d3.select(el).html("").append("svg").attr("height", h), tip = tipFor(el);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x0).tickSize(0)).selectAll("text").attr("dy", "1.2em").call(wrapText, x0.bandwidth());
+  rows.forEach(r => series.forEach(([n, k, c]) => svg.append("rect").attr("x", x0(r.arch) + x1(n)).attr("y", y(r[k])).attr("width", x1.bandwidth()).attr("height", y(0) - y(r[k])).attr("fill", c).attr("rx", 2)
+    .on("mousemove", e => { tip.style.display = "block"; const p = d3.pointer(e, el); tip.style.left = p[0] + 12 + "px"; tip.style.top = p[1] - 10 + "px"; tip.innerHTML = `<b>${r.arch}</b><br>${n}: ${pct(r[k])}`; })
+    .on("mouseleave", () => tip.style.display = "none")));
+  d3.select(el).append("div").attr("class", "clegend").html(series.map(s => `<span><i style="background:${s[2]}"></i>${s[0]}</span>`).join(""));
+}
+function wrapText(texts, width) {
+  texts.each(function () { const t = d3.select(this), words = t.text().split(/\s+/); t.text(null); let line = [], ln = 0, ts = t.append("tspan").attr("x", 0).attr("dy", "1.2em");
+    for (const wd of words) { line.push(wd); ts.text(line.join(" ")); if (ts.node().getComputedTextLength() > width && line.length > 1) { line.pop(); ts.text(line.join(" ")); line = [wd]; ts = t.append("tspan").attr("x", 0).attr("dy", "1.1em").text(wd); ln++; } } });
+}
+function strip(sel, rows, req) {
+  const el = $(sel), w = el.clientWidth, h = 300, m = { t: 10, r: 10, b: 50, l: 44 }, cats = [...new Set(rows.map(r => r.arch))];
+  const x = d3.scaleBand(cats, [m.l, w - m.r]).padding(.3), y = d3.scaleLinear([0, d3.max(rows, r => r.tier2) * 1.08], [h - m.b, m.t]).nice();
+  const svg = d3.select(el).html("").append("svg").attr("height", h), tip = tipFor(el);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(w - m.l - m.r)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).tickSize(0)).selectAll("text").attr("dy", "1.2em").call(wrapText, x.bandwidth() + 20);
+  const rnd = d3.randomLcg(7);
+  svg.selectAll("circle").data(rows).join("circle").attr("cx", r => x(r.arch) + x.bandwidth() * (.15 + .7 * rnd())).attr("cy", r => y(r.tier2)).attr("r", 3.5)
+    .attr("fill", r => ARCH_COL(r.arch)).attr("opacity", .8)
+    .on("mousemove", (e, r) => { tip.style.display = "block"; const p = d3.pointer(e, el); tip.style.left = p[0] + 12 + "px"; tip.style.top = p[1] - 10 + "px"; tip.innerHTML = `<b>${r.arch}</b> · draw ${r.draw}<br>R-01 ${fmt(r.tier2)} · R-02 ${fmt(r.tier1)} · z ${fmt(r.redshift)}`; })
+    .on("mouseleave", () => tip.style.display = "none");
+  svg.append("line").attr("x1", m.l).attr("x2", w - m.r).attr("y1", y(req)).attr("y2", y(req)).attr("stroke", "#ffb020").attr("stroke-dasharray", "5 4");
+  svg.append("text").attr("x", w - m.r).attr("y", y(req) - 5).attr("text-anchor", "end").text("required " + req).style("fill", "#ffb020");
+}
+function lines(sel, series, o) {
+  const el = $(sel), w = el.clientWidth, h = 290, m = { t: 12, r: 16, b: 40, l: 50 };
+  const all = series.flatMap(s => s.pts); if (!all.length) { el.innerHTML = '<p class="c">No data.</p>'; return; }
+  const xe = d3.extent(all, p => p[0]), ye = d3.extent(all, p => p[1]); if (o.hy != null) { ye[0] = Math.min(ye[0], o.hy); ye[1] = Math.max(ye[1], o.hy); }
+  const x = (o.xlog ? d3.scaleLog() : d3.scaleLinear()).domain(xe).range([m.l, w - m.r]); if (!o.xlog) x.nice();
+  const y = d3.scaleLinear([Math.min(0, ye[0]), ye[1] * 1.05], [h - m.b, m.t]).nice();
+  const svg = d3.select(el).html("").append("svg").attr("height", h), tip = tipFor(el);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(o.xlog ? 5 : 7, o.xlog ? "~g" : undefined));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5));
+  svg.append("text").attr("x", w - m.r).attr("y", h - 6).attr("text-anchor", "end").text(o.xl);
+  svg.append("text").attr("x", m.l).attr("y", m.t - 2).attr("dy", "-.1em").text(o.yl).attr("transform", null).attr("y", 10).attr("x", m.l + 4);
+  (o.vx || []).forEach(v => { if (v >= x.domain()[0] && v <= x.domain()[1]) svg.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", m.t).attr("y2", h - m.b).attr("stroke", "#8a97b4").attr("stroke-dasharray", "3 4"); });
+  if (o.hy != null) { svg.append("line").attr("x1", m.l).attr("x2", w - m.r).attr("y1", y(o.hy)).attr("y2", y(o.hy)).attr("stroke", "#ffb020").attr("stroke-dasharray", "5 4"); }
+  const col = series.length === 1 ? () => "#4cc9f0" : ARCH_COL.copy().domain([]);
+  const ln = d3.line().x(p => x(p[0])).y(p => y(p[1]));
+  series.forEach(s => { s.pts.sort((a, b) => a[0] - b[0]); svg.append("path").attr("d", ln(s.pts)).attr("fill", "none").attr("stroke", col(s.name)).attr("stroke-width", 2);
+    if (s.pts.length < 30) svg.append("g").selectAll("circle").data(s.pts).join("circle").attr("cx", p => x(p[0])).attr("cy", p => y(p[1])).attr("r", 3).attr("fill", col(s.name)); });
+  const focus = svg.append("line").attr("stroke", "#5c6888").attr("y1", m.t).attr("y2", h - m.b).style("display", "none");
+  svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", w - m.l - m.r).attr("height", h - m.t - m.b).attr("fill", "transparent")
+    .on("mousemove", e => { const [px] = d3.pointer(e), xv = x.invert(px); focus.style("display", null).attr("x1", px).attr("x2", px);
+      const lines_ = series.map(s => { const i = d3.bisector(p => p[0]).center(s.pts, xv); const p = s.pts[i]; return p ? `<span style="color:${col(s.name)}">●</span> ${s.name}: ${fmt(p[1], 2)} <span style="color:var(--dim)">@ ${fmt(p[0], 2)}</span>` : ""; });
+      tip.style.display = "block"; const p = d3.pointer(e, el); tip.style.left = Math.min(p[0] + 12, w - 220) + "px"; tip.style.top = p[1] + "px"; tip.innerHTML = lines_.join("<br>"); })
+    .on("mouseleave", () => { focus.style("display", "none"); tip.style.display = "none"; });
+  if (series.length > 1) d3.select(el).append("div").attr("class", "clegend").html(series.map(s => `<span><i style="background:${col(s.name)}"></i>${s.name}</span>`).join(""));
+}
+
+/* ------------------------------------------------------------------ simulator link */
+let lastGen = null;
+async function pollStatus() {
+  if (!SERVED) { $("#p-sim").innerHTML = `<span class="dot warn"></span>Simulator: offline (file)`; return; }
+  try {
+    const s = await getJSON("/api/status"); const gen = s.info && s.info.generated;
+    const p = $("#p-sim");
+    if (s.running) { p.innerHTML = `<span class="dot run"></span>Simulator: running since ${s.started.slice(11, 19)}`; $("#b-run").disabled = true; $("#b-run").textContent = "Running…"; }
+    else { p.innerHTML = `<span class="dot ${s.ok === false ? "bad" : "ok"}"></span>Simulator: ${s.ok === false ? "last run failed" : "linked"} · ${s.info.mode || "—"}`; $("#b-run").disabled = false; $("#b-run").textContent = "Run simulation"; }
+    p.title = `Datasets generated ${gen || "—"}` + (s.finished ? `\nLast run finished ${s.finished}` : "");
+    if (s.log) { const rl = $("#runlog"); rl.style.display = "block"; rl.textContent = s.log; }
+    if (lastGen && gen && gen !== lastGen) { await loadSim(); toast("New simulation results loaded (" + gen + ")"); }
+    lastGen = gen;
+  } catch (e) { $("#p-sim").innerHTML = `<span class="dot bad"></span>Simulator: server not reachable`; }
+}
+function toast(m) { const t = $("#toast"); t.textContent = m; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 4500); }
+$("#b-run").onclick = () => { if (!SERVED) { toast("Start the server with: python serve_dashboard.py"); return; } $("#modal").style.display = "flex"; };
+$("#m-close").onclick = () => $("#modal").style.display = "none";
+$("#m-go").onclick = async () => {
+  const body = { draws: +$("#m-draws").value, years: +$("#m-years").value, synthetic: $("#m-syn").checked };
+  const r = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json(); if (j.error) toast(j.error); else { toast("Simulation started"); $("#modal").style.display = "none"; }
+  pollStatus();
+};
+$("#b-refresh").onclick = async () => { await Promise.all([loadSim(), loadSats(), loadSAA()]); renderLayers(); renderList(); toast("Datasets and orbital elements refreshed"); };
+
+/* ------------------------------------------------------------------ boot */
+(async function boot() {
+  resize();
+  try {
+    const world = await getJSON("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+    land = topojson.feature(world, world.objects.land);
+    borders = topojson.mesh(world, world.objects.countries, (a, b) => a !== b);
+  } catch (e) { const b = $("#banner"); b.style.display = "block"; b.textContent = "Coastlines could not be loaded (no internet). Orbits and assets still work."; }
+  await Promise.all([loadStations(), loadSAA(), loadSim()]);
+  SATS.push({ kind: "a1", types: ["a1"], name: A1.name, circ: A1, info: "Baseline architecture A1: coded-mask imager, 47-station VHF alert network" });
+  renderLayers(); renderList(); renderDetail(); draw();
+  // URL options: ?view=map&tab=lat&section=analytics&select=SVOM&spin=0&follow=1&layers=vhfcov
+  const Q = new URLSearchParams(location.search);
+  if (Q.get("view")) document.querySelector(`#viewseg [data-v="${Q.get("view")}"]`)?.click();
+  if (Q.get("tab")) document.querySelector(`#tabs [data-t="${Q.get("tab")}"]`)?.click();
+  if (Q.get("spin") === "0") { spin = false; $("#b-spin").classList.remove("on"); }
+  if (Q.get("tracks") === "1") $("#b-tracks").click();
+  (Q.get("layers") || "").split(",").filter(Boolean).forEach(k => { if (LAYERS[k]) LAYERS[k].on = true; });
+  if (Q.get("lon")) { rot[0] = -(+Q.get("lon")); rot[1] = view === "globe" ? -(+Q.get("lat") || 0) : 0; setProj(); }
+  if (Q.get("zoom")) { zoom = +Q.get("zoom"); setProj(); }
+  if (Q.get("only") === "analytics") { document.querySelector(".ops").style.display = "none"; document.querySelector(".analytics").style.paddingTop = "12px"; renderTab(); }
+  if (Q.get("section")) setTimeout(() => document.querySelector("." + Q.get("section"))?.scrollIntoView(), 300);
+  renderLayers();
+  loadSats().then(() => {
+    renderLayers(); renderList(); renderDetail(); const st = draw(); updateTable(st.now, st.sun);
+    if (Q.get("follow") === "1") $("#b-follow").click();
+    const sel = Q.get("select"); if (sel) { const all = [...SATS, ...STAKEHOLDERS, ...SITES, ...STATIONS]; const o = all.find(x => x.name.startsWith(sel)); if (o) select(o, Q.get("spin") !== "0" || !Q.get("lon")); }
+  });
+  if (!SERVED) { const b = $("#banner"); b.style.display = "block"; b.innerHTML = "Opened as a file. Run <b>python serve_dashboard.py</b> for live orbital elements and the simulator link."; }
+  let last = 0;
+  (function loop(t) {
+    if (spin && !dragging) { rot[0] += view === "globe" ? 0.06 : 0.03; setProj(); }
+    if (spin || t - last > 1000 || speed > 1) { const st = draw(); if (t - last > 1000) { last = t; updateTable(st.now, st.sun); if (selected) renderDetail(); } }
+    requestAnimationFrame(loop);
+  })(0);
+  pollStatus(); setInterval(pollStatus, 5000);
+  setInterval(loadSats, 6 * 3600 * 1000);
+})();
+</script>
+</body>
+</html>
